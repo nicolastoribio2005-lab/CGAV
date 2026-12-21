@@ -114,18 +114,26 @@
     try { if (S.modal) modal = await S.modal(); } catch (e) { console.error(e); modal = errorHTML(e); }
     if (t !== tok) return;
     const vids = [...document.querySelectorAll('.video video')].map(v => [v.parentNode.id, v]);
+    const filesVivos = [...document.querySelectorAll('input[type=file][data-vid]')].map(i => [i.dataset.vid, i]);
     const sinNav = ['login', 'bienvenida', 'onboarding'].includes(S.vista);
     app.innerHTML = (sinNav ? main : `${cabecera()}<main class="main">${main}</main>${nav()}`)
       + (modal ? `<div class="velo" data-act="cerrarFondo"><div class="hoja ${S.modalCls || ''}" role="dialog" aria-modal="true">${modal}</div></div>` : '')
-      + (S.toast ? `<div class="toast" role="status">${esc(S.toast)}</div>` : '');
+      ;
     vids.forEach(([id, v]) => { const box = id && document.getElementById(id); if (box) box.replaceChildren(v); });
+    // Si el selector de vídeo sigue en pantalla, se conserva el mismo elemento (el móvil puede tener la galería abierta)
+    filesVivos.forEach(([k, i]) => { const nuevo = [...document.querySelectorAll('input[type=file][data-vid]')].find(x => x.dataset.vid === k); if (nuevo && !i.files?.length) nuevo.replaceWith(i); });
     document.body.classList.toggle('con-modal', !!modal);
     if (mismo) window.scrollTo(0, y); else window.scrollTo(0, 0);
     S._ultimaVista = S.vista + JSON.stringify(S.p);
   }
   function ir(vista, p = {}, guardar = true) { if (guardar && S.vista !== vista) S.hist.push([S.vista, S.p]); S.vista = vista; S.p = p; S.draft = {}; S.modal = null; render(); }
   function atras() { const h = S.hist.pop(); if (h) { S.vista = h[0]; S.p = h[1]; S.draft = {}; render(); } else ir('inicio', {}, false); }
-  function toast(m) { S.toast = m; render(); clearTimeout(toast.t); toast.t = setTimeout(() => { S.toast = null; render(); }, 2600); }
+  // El aviso flotante va fuera de la app: al ocultarse no redibuja la pantalla (así no se pierde un vídeo que se está eligiendo)
+  function toast(m) {
+    let t = document.getElementById('toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 2600);
+    render();
+  }
   function abrir(fn, cls = '') { S.modal = fn; S.modalCls = cls; render(); }
   function cerrar() { S.modal = null; render(); }
   function confirmar(texto, ok = 'Sí, borrar') {
@@ -181,7 +189,7 @@
   const ESQ = { atras: 'Esqueleto atrás', adelante: 'Esqueleto adelante' };
   // Selector de vídeo: el archivo se guarda en el borrador, así no se pierde al redibujar la pantalla
   const elegirVideo = (k, f) => f ? `<p class="video-listo">✓ Vídeo listo: ${esc(f.name || 'vídeo')} <button type="button" class="mini" data-act="quitarVid" data-k="${k}">Quitar</button></p>`
-    : `<div class="subir-video"><span class="btn sec">Elegir vídeo de la galería</span><input type="file" accept="video/*" data-vid="${k}" aria-label="Elegir vídeo de la galería"></div>
+    : `<label class="subir-video">Elegir vídeo de la galería<input type="file" accept="video/*" data-vid="${k}"></label>
       <p class="ayuda">Opcional, para que tu entrenador/a lo puntúe. Se comprime al guardar y se borra cuando lo puntúa.</p>`;
   const vacio = t => `<p class="vacio">${esc(t)}</p>`;
   const estrellas = n => n ? `<span class="estrellas" aria-label="${n} de 5">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>` : '';
@@ -396,8 +404,11 @@
   function wellnessHTML(k) {
     const w = get(S.draft, k) || {};
     return `<section class="wellness"><div class="tit"><h3>Wellness</h3><small>Cómo te sientes hoy</small></div>
-      ${WELL.map(([c, t, ayuda, , oblig]) => `<div class="escala"><p><b>${t}</b>${oblig ? '' : ' <small>(opcional)</small>'}<small>${ayuda}</small></p>
-        <div class="escala-b" role="group" aria-label="${t}">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button type="button" data-act="setD" data-k="${k}.${c}" data-v="${n}" data-num class="${+w[c] === n ? 'on' : ''}${+w[c] === n && wellMal(c, n) ? ' alto' : ''}" aria-pressed="${+w[c] === n}">${n}</button>`).join('')}</div></div>`).join('')}</section>`;
+      <p class="ayuda">Mueve cada barra. Cansancio y estrés son obligatorios.</p>
+      ${WELL.map(([c, t, ayuda, , oblig]) => { const id = 'w-' + k.replace(/\W/g, '') + c; const v = w[c];
+        return `<label class="escala">${t}${oblig ? '' : ' <small>(opcional)</small>'}: <b id="${id}-v">${v ? v : '—'}</b>/10
+        <input type="range" min="1" max="10" step="1" value="${v || 5}" data-b="${k}.${c}" data-num data-out="${id}-v" class="${v ? 'tocado' : 'sin-tocar'}" aria-label="${t}">
+        <small class="extremos">${ayuda}</small></label>`; }).join('')}</section>`;
   }
   const wellOk = w => w && w.cansancio && w.estres;
   const wellResumen = w => w ? WELL.filter(([c]) => w[c]).map(([c, , , , , corto]) => `<span class="pill${wellMal(c, +w[c]) ? ' alerta' : ''}">${corto} ${w[c]}</span>`).join(' ') : '';
@@ -449,7 +460,7 @@
       : [['competiciones', 'Competiciones'], ['resultados', 'Mis resultados'], ['pendientes', 'Elementos por aprender'], ['lesiones', 'Lesiones y dolor'], ['prep', 'Preparación física'], ['perfil', 'Mi perfil']];
     return `<ul class="lista grande">${items.map(([v, t]) => `<li><button class="fila-btn" data-act="ir" data-v="${v}"><b>${t}</b></button></li>`).join('')}</ul>
       <div class="col">${DB.modo === 'demo' ? '<button class="btn sec" data-act="cambiarUsuario">Cambiar de usuario (prueba)</button>' : '<button class="btn sec" data-act="salir">Cerrar sesión</button>'}</div>
-      <p class="pie">Versión 12 · ${DB.modo === 'demo' ? 'modo de prueba, datos solo en este dispositivo' : 'datos compartidos con el equipo'}</p>`;
+      <p class="pie">Versión 13 · ${DB.modo === 'demo' ? 'modo de prueba, datos solo en este dispositivo' : 'datos compartidos con el equipo'}</p>`;
   };
 
   // ---------- competiciones ----------
@@ -496,7 +507,7 @@
       ${diasHasta(finDe(c)) >= 0 ? `<small class="pill">${diasHasta(c.datos.fecha) <= 0 ? 'en curso' : 'faltan ' + diasHasta(c.datos.fecha) + ' días · ' + entrenosHasta(c.datos.fecha, sinE) + ' entrenos'}</small>` : ''}
       ${c.datos.notas ? `<p>${esc(c.datos.notas)}</p>` : ''}${c.datos.resultados ? `<p class="res"><b>Resultados:</b> ${esc(c.datos.resultados)}</p>` : ''}
       ${coach() ? `<div class="fila"><button class="mini" data-act="resultados" data-id="${c.id}">${c.datos.resultados ? 'Editar resultados' : 'Añadir resultados'}</button><button class="mini" data-act="editarComp" data-id="${c.id}">Editar</button><button class="mini" data-act="borrar" data-id="${c.id}">Borrar</button></div>` : ''}</div></li>`;
-    return `${calendario(comps, avisos)}${coach() ? desplegable('nuevaComp', 'Nueva competición', formCompeticion()) : ''}<section><h3>Próximas</h3>${prox.length ? `<ul class="lista comps">${prox.map(item).join('')}</ul>` : vacio('No hay competiciones programadas.')}</section>
+    return `${calendario(comps, avisos)}<section><h3>Próximas</h3>${prox.length ? `<ul class="lista comps">${prox.map(item).join('')}</ul>` : vacio('No hay competiciones programadas.')}</section>
       <section><h3>Recientes</h3>${pas.length ? `<ul class="lista comps">${pas.slice(0, 10).map(item).join('')}</ul>` : vacio('Aún no hay competiciones pasadas.')}</section>`;
   };
   const formCompeticion = (c = null, nueva = false) => { const d = c?.datos || {}; const edit = c && !nueva; return `<form data-f="competicion"${edit ? ` data-id="${c.id}"` : ''}>
@@ -596,6 +607,11 @@
       ${p.rol === 'gimnasta' ? `<label>Categoría<select id="pf-cat" name="categoria">${CATS.map(c => `<option${p.categoria === c ? ' selected' : ''}>${c}</option>`).join('')}</select></label>
       <fieldset><legend>Disciplinas</legend>${Object.entries(DISC).map(([k, t]) => `<label class="check"><input type="checkbox" name="disc" value="${k}" ${(p.disciplinas || []).includes(k) ? 'checked' : ''}> ${t}</label>`).join('')}</fieldset>` : '<p>Rol: entrenador/a</p>'}
       <button class="btn">Guardar</button></form>
+      ${p.rol === 'entrenador' ? `<form class="tarjeta" data-f="serGimnasta"><h3>¿Eres gimnasta?</h3><p class="ayuda">Vuelve a tu perfil de gimnasta con el código del club.</p>
+        <label>Código del club<input id="pf-club" name="codigo" autocomplete="off" autocapitalize="off" required></label>
+        <label>Categoría<select id="pf-gcat" name="categoria" required>${CATS.map(c => `<option${p.categoria === c ? ' selected' : ''}>${c}</option>`).join('')}</select></label>
+        <fieldset><legend>Disciplinas</legend>${Object.entries(DISC).map(([k, t]) => `<label class="check"><input type="checkbox" name="disc" value="${k}" ${(p.disciplinas?.length ? p.disciplinas : ['tra']).includes(k) ? 'checked' : ''}> ${t}</label>`).join('')}</fieldset>
+        <button class="btn sec">Volver a modo gimnasta</button></form>` : ''}
       ${p.rol === 'gimnasta' ? `<form class="tarjeta" data-f="codigo"><h3>¿Eres entrenador/a?</h3><label>Código<input id="pf-cod" name="codigo" autocomplete="off" required></label><button class="btn sec">Activar modo entrenador</button></form>` : ''}`;
   };
 
@@ -1110,6 +1126,15 @@
     if (S.perfil.rol === 'gimnasta') { patch.categoria = o.categoria; patch.disciplinas = disc.length ? disc : S.perfil.disciplinas; }
     S.perfil = await DB.actualizarPerfil(patch);
   }, 'Perfil guardado');
+  F.serGimnasta = async (o, form) => {
+    const disc = [...form.querySelectorAll('input[name=disc]:checked')].map(i => i.value);
+    if (!disc.length) return toast('Elige al menos una disciplina');
+    try {
+      const ok = await DB.hacermeGimnasta(o.codigo); if (!ok) return toast('El código del club no es correcto');
+      await DB.actualizarPerfil({ categoria: o.categoria, disciplinas: disc });
+      S.perfil = await DB.miPerfil(); limpiar(); S.hist = []; ir('inicio', {}, false); toast('Modo gimnasta activado');
+    } catch (e) { toast(e.message?.includes('hacerme_gimnasta') || e.code === 'PGRST202' ? 'Falta actualizar la base de datos (paso SQL de la v13)' : 'No se ha podido cambiar: ' + (e.message || e)); }
+  };
   F.codigo = async (o) => {
     try { const ok = await DB.hacermeEntrenador(o.codigo); if (!ok) return toast('El código no es correcto'); S.perfil = await DB.miPerfil(); limpiar(); S.hist = []; ir('inicio', {}, false); toast('Modo entrenador activado'); }
     catch (e) { toast(errorMsg(e)); }
@@ -1127,10 +1152,13 @@
     if (el.tagName === 'BUTTON' && el.type !== 'submit') e.preventDefault();
     fn(el.dataset, el, e);
   });
+  const alElegirVideo = el => { const f = el.files?.[0]; if (f && get(S.draft, el.dataset.vid) !== f) { set(S.draft, el.dataset.vid, f); render(); } };
+  // Escucha directa en cada selector de vídeo (algunos móviles avisan al propio elemento y no al documento)
+  new MutationObserver(() => document.querySelectorAll('input[type=file][data-vid]:not([data-oye])').forEach(i => { i.dataset.oye = '1'; i.addEventListener('change', ev => { ev.stopPropagation(); alElegirVideo(i); }); i.addEventListener('input', ev => { if (i.files?.length) alElegirVideo(i); }); })).observe(document.body, { childList: true, subtree: true });
   document.addEventListener('change', e => {
     const el = e.target;
     if (el.matches('input[type=checkbox][data-act]')) { A[el.dataset.act](el.dataset, el, e); return; }
-    if (el.dataset.vid) { const f = el.files?.[0]; if (f) { set(S.draft, el.dataset.vid, f); render(); } return; }
+    if (el.dataset.vid) { alElegirVideo(el); return; }
     if (el.dataset.actChange === 'fechaAsis') { S.p = { ...S.p, fecha: el.value }; S.draft = {}; render(); return; }
     if (el.dataset.el) {
       if (el.value === '__nuevo') { A.elNuevo({ bind: el.dataset.el }); return; }
@@ -1147,6 +1175,7 @@
     if ('num' in el.dataset) v = +v;
     set(S.draft, el.dataset.b, v);
     if (el.dataset.out) { const o = document.getElementById(el.dataset.out); if (o) o.textContent = v; }
+    if (el.type === 'range') el.classList.replace('sin-tocar', 'tocado');
   }
   document.addEventListener('submit', e => {
     const f = e.target.closest('form[data-f]'); if (!f) return; e.preventDefault();

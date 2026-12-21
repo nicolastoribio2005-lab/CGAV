@@ -47,6 +47,10 @@
       if (String(codigo).trim().toUpperCase() !== 'ENTRENA') return false;
       const s = this._s(); s.perfiles.find(x => x.id === s.yo).rol = 'entrenador'; this._g(s); return true;
     },
+    async hacermeGimnasta(codigo) {
+      if (String(codigo).trim().toUpperCase() !== 'CGAV') return false;
+      const s = this._s(); s.perfiles.find(x => x.id === s.yo).rol = 'gimnasta'; this._g(s); return true;
+    },
     async perfiles() { return this._s().perfiles.slice().sort((a, b) => a.nombre.localeCompare(b.nombre)); },
     async listar(f = {}) {
       const s = this._s(); const yo = s.perfiles.find(p => p.id === s.yo); const coach = yo && yo.rol === 'entrenador';
@@ -137,6 +141,7 @@
       async crearPerfil(p, codigo) { return ok(await sb.rpc('crear_perfil', { codigo: String(codigo || '').trim(), nombre: p.nombre, categoria: p.categoria, disciplinas: p.disciplinas || [], datos: p.datos || {} })); },
       async actualizarPerfil(patch) { delete patch.rol; return ok(await sb.from('perfiles').update(patch).eq('id', yo).select().single()); },
       async hacermeEntrenador(codigo) { return ok(await sb.rpc('hacerme_entrenador', { codigo: String(codigo).trim() })); },
+      async hacermeGimnasta(codigo) { return ok(await sb.rpc('hacerme_gimnasta', { codigo: String(codigo).trim() })); },
       async perfiles() {
         try { const d = ok(await sb.from('perfiles').select('*').order('nombre')); ls.set(cacheKey('perfiles'), d); return d; }
         catch (e) { const c = ls.get(cacheKey('perfiles')); if (c && !navigator.onLine) return c; throw e; }
