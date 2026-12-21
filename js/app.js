@@ -18,6 +18,7 @@
   const n1 = v => (Math.round((+v || 0) * 100) / 100).toFixed(2).replace(/\.?0+$/, m => m.includes('.') ? '' : m);
   const f1 = v => (+v || 0).toFixed(1);
   const f2 = v => (+v || 0).toFixed(2);
+  const f3 = v => String(Math.round((+v || 0) * 1000) / 1000);
   const get = (o, path) => path.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
   const set = (o, path, v) => { const ks = path.split('.'); let a = o; ks.slice(0, -1).forEach((k, i) => { if (a[k] == null) a[k] = /^\d+$/.test(ks[i + 1]) ? [] : {}; a = a[k]; }); a[ks[ks.length - 1]] = v; };
 
@@ -29,6 +30,11 @@
   const ZONAS_CUERPO = ['Tobillo', 'Rodilla', 'Cadera', 'Espalda', 'Lumbares', 'Cuello', 'Hombro', 'Codo', 'Muñeca', 'Pie', 'Otra'];
   const TIPO_AVISO = { aviso: 'Aviso', horario: 'Cambio de horario', sin_entreno: 'No hay entreno' };
   const ZONAS_DMT = { rojo: 'Rojo', amarillo: 'Amarillo', azul: 'Azul' };
+  const MOTIVOS = { enfermedad: 'Enfermedad', lesion: 'Lesión o molestia', estudios: 'Estudios o exámenes', familia: 'Familia', viaje: 'Viaje', otro: 'Otro motivo' };
+  // Wellness: alto = malo en cansancio, estrés y dolor; alto = bueno en sueño y ánimo
+  const WELL = [['cansancio', 'Cansancio tras el entreno', '1 nada · 10 agotado/a', true, true, 'Cansancio'], ['estres', 'Nivel de estrés', '1 nada · 10 muchísimo', true, true, 'Estrés'],
+    ['sueno', 'Cómo has dormido', '1 fatal · 10 genial', false, false, 'Sueño'], ['dolor', 'Dolor o agujetas', '1 nada · 10 mucho', true, false, 'Dolor'], ['animo', 'Ánimo y motivación', '1 muy bajo · 10 a tope', false, false, 'Ánimo']];
+  const wellMal = (k, v) => { const w = WELL.find(x => x[0] === k); return v != null && (w[3] ? v >= 8 : v <= 3); };
   const CAMBIOS = { '': 'Sin cambio de zona', 'rojo-amarillo': 'Rojo → amarillo', 'amarillo-rojo': 'Amarillo → rojo', 'amarillo-azul': 'Amarillo → azul', 'azul-amarillo': 'Azul → amarillo' };
   const DED = [0, 0.1, 0.2, 0.3, 0.4, 0.5];
   const DED_ATERR = [0, 0.1, 0.2, 0.3, 0.5, 1.0];
@@ -147,13 +153,13 @@
       <div class="cab-t"><b>${esc(TITULOS[S.vista] || 'Entrenos')}</b><small>${esc(S.perfil?.nombre || '')}${coach() ? ' · entrenador/a' : ''}</small></div>
       ${DB.modo === 'demo' ? '<button class="pill demo" data-act="cambiarUsuario">Prueba · cambiar</button>' : ''}</header>`;
   }
-  const TITULOS = { inicio: 'Inicio', rutina: 'Mi rutina', entreno: 'Entrenos', objetivos: 'Objetivos', mas: 'Más', competiciones: 'Competiciones', pendientes: 'Por aprender', lesiones: 'Lesiones y dolor', prep: 'Preparación física', perfil: 'Mi perfil', equipo: 'Equipo', gimnasta: 'Gimnasta', asistencia: 'Asistencia', calendario: 'Calendario y avisos', objetivosEquipo: 'Objetivos del equipo' };
+  const TITULOS = { resultados: 'Mis resultados', inicio: 'Inicio', rutina: 'Mi rutina', entreno: 'Entrenos', objetivos: 'Objetivos', mas: 'Más', competiciones: 'Competiciones', pendientes: 'Por aprender', lesiones: 'Lesiones y dolor', prep: 'Preparación física', perfil: 'Mi perfil', equipo: 'Equipo', gimnasta: 'Gimnasta', asistencia: 'Asistencia', calendario: 'Calendario y avisos', objetivosEquipo: 'Objetivos del equipo' };
   function nav() {
     const tabs = coach()
       ? [['inicio', 'Inicio'], ['equipo', 'Equipo'], ['asistencia', 'Asistencia'], ['calendario', 'Calendario'], ['mas', 'Más']]
       : [['inicio', 'Inicio'], ['rutina', tiene('tra') ? 'Rutina' : 'Pases'], ['entreno', 'Entreno'], ['objetivos', 'Objetivos'], ['mas', 'Más']];
     const ic = { inicio: 'inicio', equipo: 'equipo', asistencia: 'asistencia', calendario: 'calendario', mas: 'mas', rutina: 'rutina', entreno: 'entreno', objetivos: 'objetivos' };
-    const activa = { gimnasta: 'equipo', competiciones: coach() ? 'calendario' : 'mas', pendientes: 'mas', lesiones: 'mas', prep: 'mas', perfil: 'mas', objetivosEquipo: 'mas' }[S.vista] || S.vista;
+    const activa = { gimnasta: 'equipo', competiciones: coach() ? 'calendario' : 'mas', resultados: 'mas', pendientes: 'mas', lesiones: 'mas', prep: 'mas', perfil: 'mas', objetivosEquipo: 'mas' }[S.vista] || S.vista;
     return `<nav class="nav">${tabs.map(([v, t]) => `<button data-act="tab" data-v="${v}" class="${activa === v ? 'on' : ''}" aria-label="${t}">${ico(ic[v])}<span>${t}</span></button>`).join('')}</nav>`;
   }
 
@@ -166,11 +172,17 @@
       ${d ? `<div class="num ent"><b>${e}</b><small>${e === 1 ? 'entreno' : 'entrenos'}</small></div>` : ''}</div>
       <div><small>Próxima competición</small><h2>${esc(prox.datos.nombre)}</h2><p>${esc(fmtF(prox.datos.fecha))}${prox.datos.hora ? ' · ' + esc(prox.datos.hora) : ''}${prox.datos.lugar ? ' · ' + esc(prox.datos.lugar) : ''}</p></div></section>`;
   }
-  const avisoHTML = a => `<div class="aviso t-${esc(a.datos.tipo)}"><small>${esc(TIPO_AVISO[a.datos.tipo] || 'Aviso')} · ${esc(fmtF(a.datos.fecha))}</small><b>${esc(a.datos.titulo)}</b>${a.datos.texto ? `<p>${esc(a.datos.texto)}</p>` : ''}${coach() ? `<button class="mini" data-act="borrar" data-id="${a.id}">Borrar</button>` : ''}</div>`;
+  const avisoHTML = a => `<div class="aviso t-${esc(a.datos.tipo)}"><small>${esc(TIPO_AVISO[a.datos.tipo] || 'Aviso')} · ${esc(fmtF(a.datos.fecha))}</small><b>${esc(a.datos.titulo)}</b>${a.datos.texto ? `<p>${esc(a.datos.texto)}</p>` : ''}${coach() ? `<div class="fila"><button class="mini" data-act="editarAviso" data-id="${a.id}">Editar</button><button class="mini" data-act="borrar" data-id="${a.id}">Borrar</button></div>` : ''}</div>`;
+  const ausHTML = (a, conNombre, nom = '') => `<div class="aviso ausencia"><small>${conNombre ? esc(nom) + ' · ' : ''}${a.datos.fecha === hoy() ? 'Hoy' : esc(fmtF(a.datos.fecha))}${a.datos.fechaFin && a.datos.fechaFin > a.datos.fecha ? ' – ' + esc(fmtF(a.datos.fechaFin)) : ''}</small><b>${esc(MOTIVOS[a.datos.motivo] || 'No viene')}</b>${a.datos.texto ? `<p>${esc(a.datos.texto)}</p>` : ''}${a.autor === S.perfil?.id ? `<button class="mini" data-act="borrar" data-id="${a.id}">Borrar</button>` : ''}</div>`;
+  const ausenteEl = (a, f) => a.datos.fecha <= f && (a.datos.fechaFin || a.datos.fecha) >= f;
   const iniciales = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
   const avatar = (p, cls = '') => p?.datos?.foto ? `<img class="avatar ${cls}" src="${esc(p.datos.foto)}" alt="">` : `<span class="avatar ${cls}" aria-hidden="true">${esc(iniciales(p?.nombre))}</span>`;
   const tags = ds => (ds || []).map(d => `<span class="tag ${d}">${d === 'dmt' ? 'DMT' : 'TRA'}</span>`).join(' ');
   const ESQ = { atras: 'Esqueleto atrás', adelante: 'Esqueleto adelante' };
+  // Selector de vídeo: el archivo se guarda en el borrador, así no se pierde al redibujar la pantalla
+  const elegirVideo = (k, f) => f ? `<p class="video-listo">✓ Vídeo listo: ${esc(f.name || 'vídeo')} <button type="button" class="mini" data-act="quitarVid" data-k="${k}">Quitar</button></p>`
+    : `<div class="subir-video"><span class="btn sec">Elegir vídeo de la galería</span><input type="file" accept="video/*" data-vid="${k}" aria-label="Elegir vídeo de la galería"></div>
+      <p class="ayuda">Opcional, para que tu entrenador/a lo puntúe. Se comprime al guardar y se borra cuando lo puntúa.</p>`;
   const vacio = t => `<p class="vacio">${esc(t)}</p>`;
   const estrellas = n => n ? `<span class="estrellas" aria-label="${n} de 5">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>` : '';
 
@@ -250,21 +262,30 @@
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches && DB.modo !== 'demo' && !window.DB_LS.get('instalar-visto');
     const banner = ios ? `<div class="tarjeta instalar"><b>Instala la app</b><p>En Safari pulsa el botón Compartir y luego <b>Añadir a pantalla de inicio</b>.</p><button class="mini" data-act="instalarVisto">Entendido</button></div>` : '';
     if (coach()) {
-      const [ents, les, gs] = await Promise.all([L({ tipo: ['entreno_tra', 'entreno_dmt'] }), L({ tipo: 'lesion' }), gimnastas()]);
+      const [ents, les, gs, aus] = await Promise.all([L({ tipo: ['entreno_tra', 'entreno_dmt'] }), L({ tipo: 'lesion' }), gimnastas(), L({ tipo: 'ausencia' })]);
+      const ausP = aus.filter(a => (a.datos.fechaFin || a.datos.fecha) >= hoy()).sort((a, b) => a.datos.fecha.localeCompare(b.datos.fecha));
+      const nomG = id => gs.find(g => g.id === id)?.nombre || '—';
+      const hace3 = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);
+      const wAlert = ents.filter(r => r.datos.wellness && (r.datos.fecha || '') >= hace3 && WELL.some(([c]) => wellMal(c, +r.datos.wellness[c]) && ['cansancio', 'estres', 'dolor'].includes(c)));
       const pend = ents.filter(porPuntuar);
       const activas = les.filter(l => l.datos.activa);
       return `${banner}${cuentaAtras(comps, avisos)}
         <section><div class="tit"><h3>Vídeos por puntuar</h3><span class="pill">${pend.length}</span></div>${pend.length ? await listaEntrenos(pend, true) : vacio('No hay vídeos pendientes.')}</section>
+        <section><div class="tit"><h3>Ausencias avisadas</h3><span class="pill">${ausP.length}</span></div>${ausP.length ? ausP.map(a => ausHTML(a, true, nomG(a.gimnasta))).join('') : vacio('Nadie ha avisado de que falta.')}</section>
+        ${wAlert.length ? `<section><div class="tit"><h3>Wellness para vigilar</h3><span class="pill alerta">${wAlert.length}</span></div><ul class="lista">${wAlert.map(r => `<li><button class="fila-btn" data-act="verEntreno" data-id="${r.id}"><span><b>${esc(nomG(r.gimnasta))} · ${esc(fmtF(r.datos.fecha))}</b><small>${wellResumen(r.datos.wellness)}</small></span></button></li>`).join('')}</ul></section>` : ''}
         <section><div class="tit"><h3>Lesiones activas</h3><span class="pill">${activas.length}</span></div>${activas.length ? `<ul class="lista">${activas.map(l => `<li><button class="fila-btn" data-act="verGimnasta" data-id="${l.gimnasta}" data-tab="lesiones"><span><b>${esc(gs.find(g => g.id === l.gimnasta)?.nombre || '—')}</b><small>${esc(l.datos.tipo)} · ${esc(l.datos.zona)} · ${l.datos.intensidad}/10</small></span></button></li>`).join('')}</ul>` : vacio('Nadie tiene lesiones activas.')}</section>
         <section><div class="tit"><h3>Avisos</h3><button class="mini" data-act="tab" data-v="calendario">Nuevo aviso</button></div>${avisosR.map(avisoHTML).join('') || vacio('Sin avisos.')}</section>
         <p class="pie">${gs.length} gimnastas en el equipo.</p>`;
     }
     const yo = S.perfil.id;
-    const [obj, ents, les] = await Promise.all([L({ tipo: 'objetivo' }), L({ tipo: ['entreno_tra', 'entreno_dmt'], gimnasta: yo }), L({ tipo: 'lesion', gimnasta: yo })]);
+    const [obj, ents, les, aus] = await Promise.all([L({ tipo: 'objetivo' }), L({ tipo: ['entreno_tra', 'entreno_dmt'], gimnasta: yo }), L({ tipo: 'lesion', gimnasta: yo }), L({ tipo: 'ausencia', gimnasta: yo })]);
+    const misAus = aus.filter(a => a.datos.fecha >= hoy()).sort((a, b) => a.datos.fecha.localeCompare(b.datos.fecha));
     const hoyObj = obj.filter(o => (o.gimnasta === yo || o.gimnasta == null) && (o.datos.periodo === 'dia' || (o.autor !== yo && o.datos.periodo === 'semana')));
     const activa = les.find(l => l.datos.activa);
     return `${banner}${cuentaAtras(comps, avisos)}
       <div class="fila"><button class="btn grande" data-act="tab" data-v="entreno">Apuntar entreno</button></div>
+      <button class="btn sec" data-act="nuevaAusencia">No puedo ir a entrenar</button>
+      ${misAus.length ? `<section><h3>Mis avisos de ausencia</h3>${misAus.map(a => ausHTML(a, false)).join('')}</section>` : ''}
       ${!S.perfil.datos?.foto ? `<div class="tarjeta instalar"><b>Pon tu foto de perfil</b><p>Así tu entrenador/a te reconoce más fácilmente.</p><button class="mini" data-act="ir" data-v="perfil">Añadir foto</button></div>` : ''}
       ${activa ? `<div class="tarjeta aviso-err"><b>Tienes una lesión activa</b><p>${esc(activa.datos.zona)} · ${activa.datos.intensidad}/10. Avísala a tu entrenador/a.</p><button class="mini" data-act="ir" data-v="lesiones">Ver</button></div>` : ''}
       <section><div class="tit"><h3>Para hoy y esta semana</h3><button class="mini" data-act="tab" data-v="objetivos">Todos</button></div>${hoyObj.length ? `<ul class="checks">${hoyObj.map(objetivoItem).join('')}</ul>` : vacio('Sin objetivos para hoy.')}</section>
@@ -356,8 +377,7 @@
         <div class="tit"><span>Dificultad</span><span class="dd">D ${f1(dd.total)}</span></div>
         <label class="check"><input type="checkbox" data-b="et.nueva.caida" data-r ${n.caida ? 'checked' : ''}> Me he caído / he parado la rutina</label>
         ${n.caida ? `<label>¿En qué elemento?<select data-b="et.nueva.elementoCaida" data-r>${[...Array(10)].map((_, i) => `<option value="${i + 1}"${+n.elementoCaida === i + 1 ? ' selected' : ''}>Elemento ${i + 1}</option>`).join('')}</select></label>` : ''}
-        <label>Vídeo para que el entrenador puntúe (opcional)<input id="et-video" type="file" accept="video/*"></label>
-        <p class="ayuda">El vídeo se comprime al guardar el entreno y se borra cuando el entrenador lo puntúa.</p>`;
+        <h4>Vídeo</h4>${elegirVideo('et.nueva._file', n._file)}`;
     }
     const lista = d.pasadas.length ? `<ul class="lista pasadas">${d.pasadas.map((x, i) => `<li><span><b>${i + 1}. ${esc(resumenPasada(x))}</b>${x.tipo === 'completa' ? `<small>D ${f1(EL.ddRutina(x.elementos, x.caida ? +x.elementoCaida - 1 : null).total)}${x._file ? ' · con vídeo' : ''}</small>` : x.tipo === 'otro' && x.modo !== 'esqueleto' ? `<small>${esc((x.saltos || []).filter(Boolean).map(e => e.cat ? EL.txt(e) : (EL.fig(e) || e.n)).join(' · '))}</small>` : ''}</span><button type="button" class="icobtn" data-act="quitarFila" data-k="et.pasadas" data-i="${i}" aria-label="Quitar pasada">${ico('x')}</button></li>`).join('')}</ul>`
       : '<p class="ayuda">Aún no hay pasadas. Apunta cada una con "Añadir pasada".</p>';
@@ -369,9 +389,18 @@
       ${cuerpo}
       <button type="button" class="btn sec" data-act="addPasada">+ Añadir pasada</button></div>
       <label>Notas del entreno<textarea id="et-notas" data-b="et.notas" rows="2">${esc(d.notas)}</textarea></label>
+      ${wellnessHTML('et.wellness')}
       <button class="btn">Guardar entreno${d.pasadas.length ? ` (${nPasadas(d.pasadas)} pasadas)` : ''}</button></form>`;
   }
 
+  function wellnessHTML(k) {
+    const w = get(S.draft, k) || {};
+    return `<section class="wellness"><div class="tit"><h3>Wellness</h3><small>Cómo te sientes hoy</small></div>
+      ${WELL.map(([c, t, ayuda, , oblig]) => `<div class="escala"><p><b>${t}</b>${oblig ? '' : ' <small>(opcional)</small>'}<small>${ayuda}</small></p>
+        <div class="escala-b" role="group" aria-label="${t}">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button type="button" data-act="setD" data-k="${k}.${c}" data-v="${n}" data-num class="${+w[c] === n ? 'on' : ''}${+w[c] === n && wellMal(c, n) ? ' alto' : ''}" aria-pressed="${+w[c] === n}">${n}</button>`).join('')}</div></div>`).join('')}</section>`;
+  }
+  const wellOk = w => w && w.cansancio && w.estres;
+  const wellResumen = w => w ? WELL.filter(([c]) => w[c]).map(([c, , , , , corto]) => `<span class="pill${wellMal(c, +w[c]) ? ' alerta' : ''}">${corto} ${w[c]}</span>`).join(' ') : '';
   async function formDmt(yo) {
     const pases = (await L({ tipo: 'pases_dmt', gimnasta: yo }))[0]?.datos.actuales || {};
     const d = S.draft.ed || (S.draft.ed = { fecha: hoy(), entradas: [], salidas: [], pases: [], notas: '' });
@@ -382,14 +411,14 @@
       <fieldset><legend>Zona de aterrizaje</legend><div class="seg zonas">${Object.entries(ZONAS_DMT).map(([v, t]) => `<button type="button" data-act="setD" data-k="ed.pases.${i}.zona" data-v="${v}" class="z-${v} ${x.zona === v ? 'on' : ''}">${t}</button>`).join('')}</div></fieldset>
       <div class="fila"><label>Pasos al aterrizar<input type="number" inputmode="numeric" min="0" data-b="ed.pases.${i}.pasos" value="${esc(x.pasos ?? 0)}"></label>
       <label>Cambio de zona<select data-b="ed.pases.${i}.cambio">${Object.entries(CAMBIOS).map(([v, t]) => `<option value="${v}"${(x.cambio || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
-      ${x._file ? `<p class="video-listo">Vídeo listo: ${esc(x._file.name)} <button type="button" class="mini" data-act="quitarVideoPase" data-i="${i}">Quitar</button></p>`
-        : `<label>Vídeo para que el entrenador puntúe (opcional)<input type="file" accept="video/*" data-pv="${i}"></label>`}</div>`).join('');
+      <h4>Vídeo</h4>${elegirVideo(`ed.pases.${i}._file`, x._file)}</div>`).join('');
     return `<form class="tarjeta dmt" data-f="entrenoDmt"><div class="tit"><h2>Nuevo entreno · DMT</h2></div>
       <label>Fecha<input id="ed-fecha" type="date" data-b="ed.fecha" value="${esc(d.fecha)}"></label>
       ${filas('entradas', 'Entradas')}${filas('salidas', 'Salidas')}
       <h3>Pases completos</h3>${pasesH}
       <div class="fila">${['p1', 'p2'].map(n => pases[n] ? `<button type="button" class="mini" data-act="addPase" data-n="${n}">+ Pase ${n.slice(1)}</button>` : '').join('')}<button type="button" class="mini" data-act="addPase">+ Otro pase</button></div>
       <label>Notas<textarea id="ed-notas" data-b="ed.notas" rows="2">${esc(d.notas)}</textarea></label>
+      ${wellnessHTML('ed.wellness')}
       <button class="btn">Guardar entreno</button></form>`;
   }
 
@@ -417,10 +446,10 @@
   V.mas = async () => {
     const items = coach()
       ? [['objetivosEquipo', 'Objetivos del equipo'], ['prep', 'Preparación física'], ['competiciones', 'Competiciones'], ['perfil', 'Mi perfil']]
-      : [['competiciones', 'Competiciones'], ['pendientes', 'Elementos por aprender'], ['lesiones', 'Lesiones y dolor'], ['prep', 'Preparación física'], ['perfil', 'Mi perfil']];
+      : [['competiciones', 'Competiciones'], ['resultados', 'Mis resultados'], ['pendientes', 'Elementos por aprender'], ['lesiones', 'Lesiones y dolor'], ['prep', 'Preparación física'], ['perfil', 'Mi perfil']];
     return `<ul class="lista grande">${items.map(([v, t]) => `<li><button class="fila-btn" data-act="ir" data-v="${v}"><b>${t}</b></button></li>`).join('')}</ul>
       <div class="col">${DB.modo === 'demo' ? '<button class="btn sec" data-act="cambiarUsuario">Cambiar de usuario (prueba)</button>' : '<button class="btn sec" data-act="salir">Cerrar sesión</button>'}</div>
-      <p class="pie">Versión 11 · ${DB.modo === 'demo' ? 'modo de prueba, datos solo en este dispositivo' : 'datos compartidos con el equipo'}</p>`;
+      <p class="pie">Versión 12 · ${DB.modo === 'demo' ? 'modo de prueba, datos solo en este dispositivo' : 'datos compartidos con el equipo'}</p>`;
   };
 
   // ---------- competiciones ----------
@@ -444,7 +473,7 @@
     for (let d = 1; d <= dias; d++) {
       const f = `${y}-${pad(m)}-${pad(d)}`, w = (hueco + d - 1) % 7;
       const enCurso = orden.filter(c => c.datos.fecha <= f && finDe(c) >= f);
-      celdas += `<div class="dia${f === hoy() ? ' hoy' : ''}${w >= 5 ? ' finde' : ''}"><span class="num-d">${d}</span>${sinE.has(f) ? '<span class="sin" title="No hay entreno">sin entreno</span>' : ''}
+      celdas += `<div class="dia${f === hoy() ? ' hoy' : ''}${w >= 5 ? ' finde' : ''}${coach() ? ` pulsable" data-act="diaCal" data-f="${f}" role="button" tabindex="0" aria-label="${d}: añadir o ver competiciones` : ''}"><span class="num-d">${d}</span>${sinE.has(f) ? '<span class="sin" title="No hay entreno">sin entreno</span>' : ''}
         ${enCurso.map(c => { const ini = c.datos.fecha === f || w === 0 || d === 1, fin = finDe(c) === f || w === 6 || d === dias;
           return `<span class="barra-c${ini ? ' ini' : ''}${fin ? ' fin' : ''}" style="background:${color(c)}">${ini ? esc(c.datos.nombre) : '&nbsp;'}</span>`; }).join('')}</div>`;
     }
@@ -454,6 +483,7 @@
       <button class="icobtn sig" data-act="setP" data-k="mes" data-v="${mover(1)}" aria-label="Mes siguiente">${ico('atras')}</button></div>
       <div class="cal-g">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => `<div class="cab-d">${x}</div>`).join('')}${celdas}</div>
       ${delMes.length ? `<ul class="leyenda">${delMes.map(c => `<li><i style="background:${color(c)}"></i><b>${esc(c.datos.nombre)}</b> <small>${esc(rango(c))}${c.datos.lugar ? ' · ' + esc(c.datos.lugar) : ''}</small></li>`).join('')}</ul>` : '<p class="ayuda">No hay competiciones este mes.</p>'}
+      ${coach() ? '<p class="ayuda">Pulsa un día para añadir una competición que empiece ese día.</p>' : ''}
       ${mes !== hoy().slice(0, 7) ? `<button class="mini" data-act="setP" data-k="mes" data-v="${hoy().slice(0, 7)}">Volver a hoy</button>` : ''}</section>`;
   }
   V.competiciones = async () => {
@@ -465,18 +495,46 @@
       <div><b>${esc(c.datos.nombre)}</b><small>${esc(rango(c))}${c.datos.hora ? ' · ' + esc(c.datos.hora) : ''}${c.datos.lugar ? ' · ' + esc(c.datos.lugar) : ''}</small>
       ${diasHasta(finDe(c)) >= 0 ? `<small class="pill">${diasHasta(c.datos.fecha) <= 0 ? 'en curso' : 'faltan ' + diasHasta(c.datos.fecha) + ' días · ' + entrenosHasta(c.datos.fecha, sinE) + ' entrenos'}</small>` : ''}
       ${c.datos.notas ? `<p>${esc(c.datos.notas)}</p>` : ''}${c.datos.resultados ? `<p class="res"><b>Resultados:</b> ${esc(c.datos.resultados)}</p>` : ''}
-      ${coach() ? `<div class="fila"><button class="mini" data-act="resultados" data-id="${c.id}">${c.datos.resultados ? 'Editar resultados' : 'Añadir resultados'}</button><button class="mini" data-act="borrar" data-id="${c.id}">Borrar</button></div>` : ''}</div></li>`;
+      ${coach() ? `<div class="fila"><button class="mini" data-act="resultados" data-id="${c.id}">${c.datos.resultados ? 'Editar resultados' : 'Añadir resultados'}</button><button class="mini" data-act="editarComp" data-id="${c.id}">Editar</button><button class="mini" data-act="borrar" data-id="${c.id}">Borrar</button></div>` : ''}</div></li>`;
     return `${calendario(comps, avisos)}${coach() ? desplegable('nuevaComp', 'Nueva competición', formCompeticion()) : ''}<section><h3>Próximas</h3>${prox.length ? `<ul class="lista comps">${prox.map(item).join('')}</ul>` : vacio('No hay competiciones programadas.')}</section>
       <section><h3>Recientes</h3>${pas.length ? `<ul class="lista comps">${pas.slice(0, 10).map(item).join('')}</ul>` : vacio('Aún no hay competiciones pasadas.')}</section>`;
   };
-  const formCompeticion = () => `<form data-f="competicion">
-    <label>Nombre<input id="co-nombre" name="nombre" required></label>
-    <div class="fila"><label>Desde<input id="co-fecha" name="fecha" type="date" required></label><label>Hasta<input id="co-fin" name="fechaFin" type="date"></label></div>
+  const formCompeticion = (c = null, nueva = false) => { const d = c?.datos || {}; const edit = c && !nueva; return `<form data-f="competicion"${edit ? ` data-id="${c.id}"` : ''}>
+    <label>Nombre<input id="co-nombre" name="nombre" required value="${esc(d.nombre || '')}"></label>
+    <div class="fila"><label>Desde<input id="co-fecha" name="fecha" type="date" required value="${esc(d.fecha || '')}"></label><label>Hasta<input id="co-fin" name="fechaFin" type="date" value="${esc(d.fechaFin || '')}"${d.fecha ? ` min="${esc(d.fecha)}"` : ''}></label></div>
     <p class="ayuda">Si dura un solo día, deja "Hasta" vacío.</p>
-    <div class="fila"><label>Hora<input id="co-hora" name="hora" type="time"></label><label>Lugar<input id="co-lugar" name="lugar"></label></div>
-    <label>Notas<textarea id="co-notas" name="notas" rows="2"></textarea></label>
-    <button class="btn">Añadir al calendario</button></form>`;
+    <div class="fila"><label>Hora<input id="co-hora" name="hora" type="time" value="${esc(d.hora || '')}"></label><label>Lugar<input id="co-lugar" name="lugar" value="${esc(d.lugar || '')}"></label></div>
+    <label>Notas<textarea id="co-notas" name="notas" rows="2">${esc(d.notas || '')}</textarea></label>
+    ${c ? `<div class="fila fin"><button type="button" class="btn sec" data-act="cerrar">Cancelar</button><button class="btn">${edit ? 'Guardar cambios' : 'Añadir al calendario'}</button></div>` : '<button class="btn">Añadir al calendario</button>'}</form>`; };
 
+  // ---------- resultados de competición ----------
+  const totalRes = d => d.total != null && d.total !== '' ? +d.total : (d.pases || []).reduce((a, x) => a + (+x.nota || 0), 0);
+  function listaResultados(l, propias) {
+    if (!l.length) return vacio('Aún no hay resultados.');
+    return `<ul class="lista resultados">${l.slice().sort((a, b) => (b.datos.fecha || '').localeCompare(a.datos.fecha || '')).map(r => { const d = r.datos;
+      return `<li class="${d.aparato === 'dmt' ? 'dmt' : 'tra'}"><div class="res-cab"><div><b>${esc(d.competicion)}</b><small>${esc(fmtF(d.fecha))} · ${tags([d.aparato])}</small></div>
+        <div class="res-num">${d.posicion ? `<span class="pos">${+d.posicion}º</span>` : ''}<span class="tot">${f3(totalRes(d))}</span></div></div>
+        ${(d.pases || []).length ? `<p class="res-pases">${d.pases.map(x => `<span>${esc(x.nombre)}: <b>${f3(+x.nota || 0)}</b></span>`).join('')}</p>` : ''}
+        ${propias ? `<div class="fila"><button class="mini" data-act="editarRes" data-id="${r.id}">Editar</button><button class="mini" data-act="borrar" data-id="${r.id}">Borrar</button></div>` : ''}</li>`; }).join('')}</ul>`;
+  }
+  V.resultados = async () => {
+    const yo = S.perfil.id;
+    const [l, comps] = await Promise.all([L({ tipo: 'resultado', gimnasta: yo }), L({ tipo: 'competicion' })]);
+    const d = S.draft.res || (S.draft.res = { competicion: '', fecha: hoy(), aparato: tiene('tra') ? 'tra' : 'dmt', pases: [{ nombre: 'Pase 1', nota: '' }, { nombre: 'Pase 2', nota: '' }], total: '', posicion: '' });
+    const mejor = ap => { const m = l.filter(r => r.datos.aparato === ap); return m.length ? Math.max(...m.map(r => totalRes(r.datos))) : null; };
+    return `<form class="tarjeta ${d.aparato}" data-f="resultado"><h2>${d.id ? 'Editar resultado' : 'Nuevo resultado'}</h2>
+      <label>Competición<input id="rs-comp" data-b="res.competicion" list="rs-lista" required value="${esc(d.competicion)}" placeholder="Nombre de la competición"></label>
+      <datalist id="rs-lista">${comps.map(c => `<option value="${esc(c.datos.nombre)}">`).join('')}</datalist>
+      <div class="fila"><label>Fecha<input id="rs-fecha" type="date" data-b="res.fecha" value="${esc(d.fecha)}" required></label><label>Posición<input id="rs-pos" type="number" inputmode="numeric" min="1" data-b="res.posicion" value="${esc(d.posicion)}" placeholder="Ej.: 3"></label></div>
+      <fieldset><legend>Aparato</legend><div class="seg">${[['tra', 'Trampolín'], ['dmt', 'Doble minitramp']].map(([v, t]) => `<button type="button" data-act="setD" data-k="res.aparato" data-v="${v}" class="${d.aparato === v ? 'on' : ''} b-${v}">${t}</button>`).join('')}</div></fieldset>
+      <h3>Puntuación de cada pase</h3>
+      ${d.pases.map((x, i) => `<div class="fila elrep"><input aria-label="Nombre del pase ${i + 1}" data-b="res.pases.${i}.nombre" value="${esc(x.nombre)}"><input type="number" inputmode="decimal" step="0.001" min="0" aria-label="Nota del pase ${i + 1}" placeholder="Nota" data-b="res.pases.${i}.nota" value="${esc(x.nota)}"><button type="button" class="icobtn" data-act="quitarFila" data-k="res.pases" data-i="${i}" aria-label="Quitar pase">${ico('x')}</button></div>`).join('')}
+      <button type="button" class="mini" data-act="addPaseRes">+ Añadir pase</button>
+      <label>Puntuación total<input id="rs-tot" type="number" inputmode="decimal" step="0.001" min="0" data-b="res.total" value="${esc(d.total)}" placeholder="Vacío = suma de los pases"></label>
+      <div class="fila fin">${d.id ? '<button type="button" class="btn sec" data-act="cancelarRes">Cancelar</button>' : ''}<button class="btn">${d.id ? 'Guardar cambios' : 'Guardar resultado'}</button></div></form>
+      ${l.length ? `<div class="mejores">${['tra', 'dmt'].filter(ap => mejor(ap) != null).map(ap => `<div class="${ap}"><small>Mejor nota ${ap === 'dmt' ? 'DMT' : 'TRA'}</small><b>${f3(mejor(ap))}</b></div>`).join('')}</div>` : ''}
+      <section><h3>Historial</h3>${listaResultados(l, true)}</section>`;
+  };
   // ---------- pendientes ----------
   V.pendientes = async () => {
     const yo = S.perfil.id; const l = await L({ tipo: 'pendiente', gimnasta: yo });
@@ -554,7 +612,7 @@
 
   V.gimnasta = async ({ id, tab = 'resumen' }) => {
     const g = (await P()).find(p => p.id === id); if (!g) return vacio('No encontrado.');
-    const tabs = [['resumen', 'Resumen'], ['entrenos', 'Entrenos'], ['objetivos', 'Objetivos'], ['lesiones', 'Lesiones'], ['notas', 'Notas']];
+    const tabs = [['resumen', 'Resumen'], ['entrenos', 'Entrenos'], ['wellness', 'Wellness'], ['resultados', 'Resultados'], ['objetivos', 'Objetivos'], ['lesiones', 'Lesiones'], ['notas', 'Notas']];
     let body = '';
     if (tab === 'resumen') {
       const [rut, pas, pen] = await Promise.all([L({ tipo: 'rutina', gimnasta: id }), L({ tipo: 'pases_dmt', gimnasta: id }), L({ tipo: 'pendiente', gimnasta: id })]);
@@ -578,6 +636,14 @@
         <select id="oc-per" name="periodo"><option value="dia">Hoy</option><option value="semana">Esta semana</option><option value="mes">Este mes</option></select>
         <input id="oc-txt" name="texto" required placeholder="Objetivo"><button class="btn">Añadir</button></form>
         ${Object.entries(PERIODOS).map(([k, t]) => { const l = obj.filter(o => o.datos.periodo === k); return l.length ? `<h3>${t}</h3><ul class="checks">${l.map(o => { const h = o.autor === id ? o.datos.hecho : hechos[o.id]; return `<li class="${h ? 'hecho' : ''}"><span>${h ? '✓ ' : ''}${esc(o.datos.texto)} <small class="pill">${o.autor === id ? 'suyo' : o.gimnasta ? 'tuyo' : 'equipo'}</small></span>${o.autor !== id ? `<button class="mini" data-act="borrar" data-id="${o.id}">Borrar</button>` : ''}</li>`; }).join('')}</ul>` : ''; }).join('')}`;
+    } else if (tab === 'resultados') {
+      body = listaResultados(await L({ tipo: 'resultado', gimnasta: id }), false);
+    } else if (tab === 'wellness') {
+      const ents = (await L({ tipo: ['entreno_tra', 'entreno_dmt'], gimnasta: id })).filter(r => r.datos.wellness).sort((a, b) => (b.datos.fecha || '').localeCompare(a.datos.fecha || ''));
+      const media = c => { const v = ents.slice(0, 7).map(r => +r.datos.wellness[c]).filter(Boolean); return v.length ? v.reduce((a, x) => a + x, 0) / v.length : null; };
+      body = ents.length ? `<section class="tarjeta"><h3>Media de los últimos ${Math.min(7, ents.length)} entrenos</h3><ul class="barras well">${WELL.map(([c, , , , , t]) => { const m = media(c); return m == null ? '' : `<li><span>${t}</span><div class="barra"><i class="${wellMal(c, Math.round(m)) ? 'mal' : ''}" style="width:${m * 10}%"></i></div><b>${f1(m)}</b></li>`; }).join('')}</ul></section>
+        <ul class="lista">${ents.slice(0, 20).map(r => `<li><button class="fila-btn" data-act="verEntreno" data-id="${r.id}"><span><b>${esc(fmtF(r.datos.fecha))}</b><small>${wellResumen(r.datos.wellness)}</small></span></button></li>`).join('')}</ul>`
+        : vacio('Aún no ha rellenado el Wellness en ningún entreno.');
     } else if (tab === 'lesiones') {
       body = listaLesiones(await L({ tipo: 'lesion', gimnasta: id }), false);
     } else {
@@ -590,29 +656,32 @@
   };
 
   V.asistencia = async () => {
-    const [gs, regs] = await Promise.all([gimnastas(), L({ tipo: 'asistencia' })]);
+    const [gs, regs, avisAus] = await Promise.all([gimnastas(), L({ tipo: 'asistencia' }), L({ tipo: 'ausencia' })]);
     const fecha = S.p.fecha || hoy();
     const rec = regs.find(r => r.datos.fecha === fecha);
-    const aus = S.draft.aus || (S.draft.aus = (rec?.datos.ausentes || []).slice());
+    const avisoDe = id => avisAus.find(a => a.gimnasta === id && ausenteEl(a, fecha));
+    const aus = S.draft.aus || (S.draft.aus = rec ? (rec.datos.ausentes || []).slice() : gs.filter(g => avisoDe(g.id)).map(g => g.id));
     const stats = gs.map(g => { const ses = regs.filter(r => (r.datos.presentes || []).includes(g.id) || (r.datos.ausentes || []).includes(g.id)); const f = ses.filter(r => r.datos.ausentes.includes(g.id)).length; return { g, f, t: ses.length }; })
       .sort((a, b) => b.f - a.f || (b.t ? b.f / b.t : 0) - (a.t ? a.f / a.t : 0));
     const max = Math.max(1, ...stats.map(s => s.f));
     return `<section class="tarjeta"><div class="tit"><h2>Pasar lista</h2></div>
       <label>Día<input id="as-fecha" type="date" value="${esc(fecha)}" data-act-change="fechaAsis"></label>
-      ${gs.length ? `<ul class="lista asis">${gs.map(g => { const falta = aus.includes(g.id); return `<li><span><b>${esc(g.nombre)}</b><small>${esc(g.categoria || '')}</small></span><button class="pill grande ${falta ? 'alerta' : 'ok'}" data-act="toggleAus" data-id="${g.id}" aria-pressed="${falta}">${falta ? 'Falta' : 'Presente'}</button></li>`; }).join('')}</ul>
+      ${gs.length ? `<ul class="lista asis">${gs.map(g => { const falta = aus.includes(g.id); return `<li><span><b>${esc(g.nombre)}</b><small>${esc(g.categoria || '')}${avisoDe(g.id) ? ` · <span class="avisa">avisó: ${esc(MOTIVOS[avisoDe(g.id).datos.motivo] || 'no viene')}${avisoDe(g.id).datos.texto ? ' (' + esc(avisoDe(g.id).datos.texto) + ')' : ''}</span>` : ''}</small></span><button class="pill grande ${falta ? 'alerta' : 'ok'}" data-act="toggleAus" data-id="${g.id}" aria-pressed="${falta}">${falta ? 'Falta' : 'Presente'}</button></li>`; }).join('')}</ul>
       <button class="btn" data-act="guardarAsis" data-id="${rec?.id || ''}">${rec ? 'Actualizar lista' : 'Guardar lista'}</button>` : vacio('Aún no hay gimnastas.')}</section>
       <section><div class="tit"><h3>Quién falta más</h3><small>${regs.length} entrenos registrados</small></div>
       ${stats.length && regs.length ? `<ul class="barras">${stats.map(s => `<li><span>${esc(s.g.nombre)}</span><div class="barra"><i style="width:${(s.f / max) * 100}%"></i></div><b>${s.f}</b><small>${s.t ? Math.round(s.f / s.t * 100) : 0}%</small></li>`).join('')}</ul>` : vacio('Cuando pases lista verás aquí las faltas.')}</section>
       ${regs.length ? `<section><h3>Días registrados</h3><div class="chips">${regs.slice().sort((a, b) => b.datos.fecha.localeCompare(a.datos.fecha)).slice(0, 20).map(r => `<button class="chip ${r.datos.fecha === fecha ? 'on' : ''}" data-act="setP" data-k="fecha" data-v="${r.datos.fecha}">${esc(fmtF(r.datos.fecha))} · ${r.datos.ausentes.length} faltas</button>`).join('')}</div></section>` : ''}`;
   };
 
+  const formAviso = (a = null) => { const d = a?.datos || {}; return `<form data-f="aviso"${a ? ` data-id="${a.id}"` : ''}>${a ? '<h2>Editar aviso</h2>' : ''}
+      <label>Tipo<select id="av-tipo" name="tipo">${Object.entries(TIPO_AVISO).map(([k, t]) => `<option value="${k}"${d.tipo === k ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label>Título<input id="av-tit" name="titulo" required placeholder="Ej.: El jueves entrenamos a las 18:00" value="${esc(d.titulo || '')}"></label>
+      <label>Día al que se refiere<input id="av-fecha" name="fecha" type="date" value="${esc(d.fecha || hoy())}"></label>
+      <label>Detalles<textarea id="av-txt" name="texto" rows="2">${esc(d.texto || '')}</textarea></label>
+      ${a ? `<div class="fila fin"><button type="button" class="btn sec" data-act="cerrar">Cancelar</button><button class="btn">Guardar cambios</button></div>` : '<button class="btn">Publicar aviso</button>'}</form>`; };
   V.calendario = async () => {
     const avisos = (await L({ tipo: 'aviso' })).slice().sort((a, b) => (b.datos.fecha || '').localeCompare(a.datos.fecha || ''));
-    const form = `<form data-f="aviso">
-      <label>Tipo<select id="av-tipo" name="tipo">${Object.entries(TIPO_AVISO).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
-      <label>Título<input id="av-tit" name="titulo" required placeholder="Ej.: El jueves entrenamos a las 18:00"></label>
-      <label>Día al que se refiere<input id="av-fecha" name="fecha" type="date" value="${hoy()}"></label>
-      <label>Detalles<textarea id="av-txt" name="texto" rows="2"></textarea></label><button class="btn">Publicar aviso</button></form>`;
+    const form = formAviso();
     return `${desplegable('avisos', `Avisos <span class="pill">${avisos.length}</span>`,
       desplegable('nuevoAviso', 'Nuevo aviso', form) + desplegable('publicados', 'Avisos publicados', avisos.map(avisoHTML).join('') || vacio('Sin avisos.'), true))}
       <button class="despl-btn" data-act="ir" data-v="competiciones">Competiciones</button>`;
@@ -700,7 +769,7 @@
           if (S.draft.pi !== i) {
             const D = EL.ddDmt(x.entrada) + EL.ddDmt(x.salida);
             h += `<p class="ayuda">D ${f1(D)}${x.puntuacion ? ` · E ${f2(x.puntuacion.E)}` : ''} · ${info}${x.videoBorrado ? ' · vídeo ya borrado' : ''}</p>
-              ${x.video || x.puntuacion ? `<button class="mini" data-act="abrirPasada" data-i="${i}">${coach() && !x.puntuacion ? 'Ver vídeo y puntuar' : 'Ver detalle'}</button>` : ''}`;
+              ${coach() || x.puntuacion ? `<button class="mini" data-act="abrirPasada" data-i="${i}">${coach() && !x.puntuacion ? (x.video ? 'Ver vídeo y puntuar' : 'Puntuar') : 'Ver detalle'}</button>` : ''}`;
           } else {
             const pu = S.draft.pu || (S.draft.pu = JSON.parse(JSON.stringify(x.puntuacion || { ded: [0, 0], aterr: 0 })));
             const c = calcPuntDmt(x, pu); const puede = coach() && !x.puntuacion;
@@ -720,6 +789,7 @@
       }
     }
     if (d.notas) h += `<p><b>Notas:</b> ${esc(d.notas)}</p>`;
+    if (d.wellness) h += `<div class="well-res"><h3>Wellness</h3><p>${wellResumen(d.wellness)}</p></div>`;
     if (coach()) {
       const v = S.draft.val ?? d.valoracion ?? 0;
       h += `<div class="valorar"><h3>Valoración del entrenador</h3><div class="estrellas-in">${[1, 2, 3, 4, 5].map(n => `<button data-act="setD" data-k="val" data-v="${n}" data-num class="${n <= v ? 'on' : ''}" aria-label="${n} estrellas">★</button>`).join('')}</div>
@@ -755,7 +825,8 @@
     const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.src = url;
     v.style.cssText = 'position:fixed;width:2px;height:2px;opacity:0;pointer-events:none;left:0;top:0'; document.body.appendChild(v);
     try {
-      await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('No se pudo leer el vídeo')); });
+      await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('No se pudo leer el vídeo')); setTimeout(() => rej(new Error('tiempo')), 10000); });
+      if (!v.videoWidth || !isFinite(v.duration) || v.duration > 300) return file;
       const k = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight));
       const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k / 2) * 2; c.height = Math.round(v.videoHeight * k / 2) * 2;
       const ctx = c.getContext('2d'); const stream = c.captureStream(30);
@@ -766,6 +837,7 @@
       await new Promise(res => {
         const paso = () => { ctx.drawImage(v, 0, 0, c.width, c.height); onP && onP(v.currentTime / (v.duration || 1)); if (v.ended || v.paused) return res(); (v.requestVideoFrameCallback ? v.requestVideoFrameCallback(paso) : requestAnimationFrame(paso)); };
         v.onended = res; paso();
+        setTimeout(res, (v.duration * 1.5 + 10) * 1000);
       });
       rec.stop(); await fin;
       const out = new Blob(trozos, { type: mime.split(';')[0] });
@@ -800,7 +872,7 @@
   };
   A.addPasada = () => {
     const e = S.draft.et; const n = e.nueva;
-    const x = JSON.parse(JSON.stringify(n));
+    const x = JSON.parse(JSON.stringify({ ...n, _file: null })); delete x._file;
     if (x.tipo === 'otro') {
       const keep = { tipo: 'otro', modo: n.modo || 'saltos', caida: !!n.caida };
       if (keep.modo === 'esqueleto') Object.assign(keep, { esq: n.esq || 'atras', veces: Math.max(1, +n.veces || 1) });
@@ -808,9 +880,9 @@
       e.pasadas.push(keep); e.nueva = { ...n, veces: 1, caida: false, saltos: [null] }; render(); return toast(`Pasada ${e.pasadas.length} añadida`);
     }
     if (x.tipo === 'partes') { x.desde = Math.min(+n.desde, +n.hasta); x.hasta = Math.max(+n.desde, +n.hasta); x.reps = Math.max(1, +n.reps || 1); delete x.tof; delete x.caida; delete x.elementoCaida; }
-    else { x.tof = n.tof === '' ? null : +n.tof; x.elementoCaida = n.caida ? +n.elementoCaida : null; const f = document.getElementById('et-video')?.files?.[0]; if (f) x._file = f; }
+    else { x.tof = n.tof === '' ? null : +n.tof; x.elementoCaida = n.caida ? +n.elementoCaida : null; if (n._file) x._file = n._file; }
     e.pasadas.push(x);
-    e.nueva = { ...n, reps: 1, tof: '', caida: false, elementoCaida: 10 };
+    e.nueva = { ...n, reps: 1, tof: '', caida: false, elementoCaida: 10, _file: null };
     if (n.tipo !== 'partes') A.tipoPasada({ v: n.rutina });
     toast(`Pasada ${e.pasadas.length} añadida`);
   };
@@ -832,6 +904,16 @@
   A.borrarDemo = async () => { if (await confirmar('¿Borrar todos los datos de prueba de este dispositivo?')) { await DB.borrarTodo(); render(); } };
   A.salir = async () => { await DB.salir(); S.perfil = null; S.hist = []; limpiar(); ir('login', {}, false); };
 
+  A.addPaseRes = () => { const p = S.draft.res.pases; p.push({ nombre: `Pase ${p.length + 1}`, nota: '' }); render(); };
+  A.cancelarRes = () => { S.draft.res = null; render(); };
+  A.editarRes = async d => { const r = await buscarRegistro(d.id); if (!r) return; S.draft.res = { ...JSON.parse(JSON.stringify(r.datos)), id: r.id, total: r.datos.total ?? '', posicion: r.datos.posicion ?? '' }; render(); window.scrollTo(0, 0); };
+  A.nuevaAusencia = () => abrir(async () => `<form data-f="ausencia"><div class="tit"><h2>No puedo ir a entrenar</h2><button type="button" class="icobtn" data-act="cerrar" aria-label="Cerrar">${ico('x')}</button></div>
+    <p class="ayuda">Le llega a tu entrenador/a y te marca la falta como avisada.</p>
+    <div class="fila"><label>Día<input id="au-fecha" name="fecha" type="date" value="${hoy()}" min="${hoy()}" required></label><label>Hasta (opcional)<input id="au-fin" name="fechaFin" type="date" min="${hoy()}"></label></div>
+    <label>Motivo<select id="au-mot" name="motivo">${Object.entries(MOTIVOS).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
+    <label>Explícalo un poco (opcional)<textarea id="au-txt" name="texto" rows="2" placeholder="Ej.: Tengo examen de matemáticas"></textarea></label>
+    <button class="btn">Avisar</button></form>`);
+  A.quitarVid = d => { set(S.draft, d.k, null); render(); };
   A.borrar = async d => {
     if (!(await confirmar('¿Seguro que quieres borrarlo?'))) return;
     const r = await buscarRegistro(d.id);
@@ -941,6 +1023,7 @@
   F.entrenoTra = async () => {
     const d = S.draft.et; const yo = S.perfil.id;
     if (!d.pasadas.length) return toast('Añade al menos una pasada antes de guardar');
+    if (!wellOk(d.wellness)) return toast('Rellena el Wellness: cansancio y estrés');
     const pasadas = d.pasadas.map(x => { const y = { ...x }; delete y._file; return y; });
     const conVideo = d.pasadas.map((x, i) => [x._file, i]).filter(([f]) => f);
     try {
@@ -953,12 +1036,13 @@
         const t = document.getElementById('prog-t'); if (t) t.textContent = `Vídeo ${k + 1} de ${conVideo.length}: subiendo…`;
         pasadas[i].video = await DB.subirVideo(blob); pasadas[i].videoMB = Math.round(blob.size / 1e5) / 10;
       }
-      await DB.agregar('entreno_tra', { fecha: d.fecha || hoy(), notas: d.notas || '', pasadas }, yo);
+      await DB.agregar('entreno_tra', { fecha: d.fecha || hoy(), notas: d.notas || '', pasadas, wellness: d.wellness }, yo);
       S.modal = null; S.draft.et = null; limpiar(); toast('Entreno guardado');
     } catch (e) { S.modal = null; toast(errorMsg(e)); }
   };
   F.entrenoDmt = async () => {
     const d = S.draft.ed;
+    if (!wellOk(d.wellness)) return toast('Rellena el Wellness: cansancio y estrés');
     const pases = d.pases.map(x => { const y = { ...x }; delete y._file; return y; });
     const conVideo = d.pases.map((x, i) => [x._file, i]).filter(([f]) => f);
     try {
@@ -982,10 +1066,33 @@
   F.objetivoCoach = async (o, form) => guardando(async () => { await DB.agregar('objetivo', { periodo: o.periodo, texto: o.texto.trim(), hechos: {} }, form.dataset.g || o.gimnasta || null); form.reset(); }, 'Objetivo añadido');
   F.competicion = (o, form) => {
     if (o.fechaFin && o.fechaFin < o.fecha) return toast('La fecha "Hasta" no puede ser anterior a "Desde"');
-    return guardando(async () => { await DB.agregar('competicion', { nombre: o.nombre, fecha: o.fecha, fechaFin: o.fechaFin && o.fechaFin > o.fecha ? o.fechaFin : null, hora: o.hora, lugar: o.lugar, notas: o.notas }, null); form.reset(); S.p = { ...S.p, mes: o.fecha.slice(0, 7) }; }, 'Competición añadida');
+    const datos = { nombre: o.nombre, fecha: o.fecha, fechaFin: o.fechaFin && o.fechaFin > o.fecha ? o.fechaFin : null, hora: o.hora, lugar: o.lugar, notas: o.notas };
+    if (form.dataset.id) return (async () => { const r = await buscarRegistro(form.dataset.id); S.modal = null; S.p = { ...S.p, mes: o.fecha.slice(0, 7) }; await guardando(() => DB.actualizar(r.id, { ...r.datos, ...datos }), 'Competición actualizada'); })();
+    return guardando(async () => { await DB.agregar('competicion', datos, null); form.reset(); S.modal = null; S.p = { ...S.p, mes: o.fecha.slice(0, 7) }; }, 'Competición añadida');
   };
   F.resultados = async (o, form) => { const r = await buscarRegistro(form.dataset.id); S.modal = null; await guardando(() => DB.actualizar(r.id, { ...r.datos, resultados: o.resultados }), 'Resultados guardados'); };
-  F.aviso = (o, form) => guardando(async () => { await DB.agregar('aviso', { tipo: o.tipo, titulo: o.titulo, texto: o.texto, fecha: o.fecha || hoy() }, null); form.reset(); }, 'Aviso publicado');
+  F.resultado = async () => {
+    const d = S.draft.res; if (!d.competicion?.trim()) return toast('Escribe la competición');
+    const datos = { competicion: d.competicion.trim(), fecha: d.fecha || hoy(), aparato: d.aparato, pases: d.pases.filter(x => x.nombre || x.nota !== '').map(x => ({ nombre: (x.nombre || '').trim() || 'Pase', nota: x.nota === '' ? null : +x.nota })),
+      total: d.total === '' || d.total == null ? null : +d.total, posicion: d.posicion === '' || d.posicion == null ? null : +d.posicion };
+    await guardando(async () => { if (d.id) await DB.actualizar(d.id, datos); else await DB.agregar('resultado', datos, S.perfil.id); S.draft.res = null; }, d.id ? 'Resultado actualizado' : 'Resultado guardado');
+  };
+
+  F.ausencia = (o) => { if (o.fechaFin && o.fechaFin < o.fecha) return toast('"Hasta" no puede ser antes del día');
+    S.modal = null; return guardando(() => DB.agregar('ausencia', { fecha: o.fecha, fechaFin: o.fechaFin && o.fechaFin > o.fecha ? o.fechaFin : null, motivo: o.motivo, texto: o.texto || '' }, S.perfil.id), 'Aviso enviado a tu entrenador/a'); };
+  F.aviso = async (o, form) => {
+    const datos = { tipo: o.tipo, titulo: o.titulo, texto: o.texto, fecha: o.fecha || hoy() };
+    if (form.dataset.id) { const r = await buscarRegistro(form.dataset.id); S.modal = null; return guardando(() => DB.actualizar(r.id, { ...r.datos, ...datos }), 'Aviso actualizado'); }
+    return guardando(async () => { await DB.agregar('aviso', datos, null); form.reset(); }, 'Aviso publicado');
+  };
+  A.editarAviso = async d => { const r = await buscarRegistro(d.id); if (r) abrir(async () => formAviso(r)); };
+  A.editarComp = async d => { const r = await buscarRegistro(d.id); if (r) abrir(async () => `<h2>Editar competición</h2>${formCompeticion(r)}`); };
+  A.diaCal = async d => {
+    const comps = (await L({ tipo: 'competicion' })).filter(c => c.datos.fecha <= d.f && finDe(c) >= d.f);
+    abrir(async () => `<div class="tit"><h2>${esc(fmtF(d.f))}</h2><button class="icobtn" data-act="cerrar" aria-label="Cerrar">${ico('x')}</button></div>
+      ${comps.map(c => `<div class="aviso"><b>${esc(c.datos.nombre)}</b><small>${esc(rango(c))}${c.datos.lugar ? ' · ' + esc(c.datos.lugar) : ''}</small><div class="fila"><button class="mini" data-act="editarComp" data-id="${c.id}">Editar</button><button class="mini" data-act="borrar" data-id="${c.id}">Borrar</button></div></div>`).join('')}
+      <h3>Nueva competición desde este día</h3>${formCompeticion({ datos: { fecha: d.f } }, true)}`);
+  };
   F.pendiente = async () => {
     const d = S.draft.pe; if (!d.elemento) return toast('Elige un elemento');
     await guardando(async () => { await DB.agregar('pendiente', { elemento: d.elemento, nota: d.nota || '', conseguido: false }, S.perfil.id); S.draft.pe = null; }, 'Añadido');
@@ -1023,7 +1130,7 @@
   document.addEventListener('change', e => {
     const el = e.target;
     if (el.matches('input[type=checkbox][data-act]')) { A[el.dataset.act](el.dataset, el, e); return; }
-    if (el.dataset.pv != null) { const f = el.files?.[0]; if (f) { S.draft.ed.pases[+el.dataset.pv]._file = f; render(); } return; }
+    if (el.dataset.vid) { const f = el.files?.[0]; if (f) { set(S.draft, el.dataset.vid, f); render(); } return; }
     if (el.dataset.actChange === 'fechaAsis') { S.p = { ...S.p, fecha: el.value }; S.draft = {}; render(); return; }
     if (el.dataset.el) {
       if (el.value === '__nuevo') { A.elNuevo({ bind: el.dataset.el }); return; }

@@ -104,15 +104,18 @@
       add('entreno_tra', g1.id, g1.id, { fecha: d(-1), notas: 'Buena altura', pasadas: [
         { tipo: 'completa', rutina: 'libre', tof: 15.8, elementos: rut, caida: false },
         { tipo: 'completa', rutina: 'obligatorio', tof: 15.1, elementos: obl, caida: false },
-        { tipo: 'partes', rutina: 'libre', desde: 5, hasta: 6, reps: 4, elementos: rut }] }, 1);
+        { tipo: 'partes', rutina: 'libre', desde: 5, hasta: 6, reps: 4, elementos: rut }], wellness: { cansancio: 6, estres: 4, sueno: 7, animo: 8 } }, 1);
       add('entreno_tra', g1.id, g1.id, { fecha: d(-2), notas: '', pasadas: [{ tipo: 'partes', rutina: 'libre', desde: 4, hasta: 8, reps: 6, elementos: rut }] }, 2);
-      add('entreno_tra', g2.id, g2.id, { fecha: d(-1), notas: 'Me caí en la bola fuera', pasadas: [{ tipo: 'completa', rutina: 'libre', tof: 13.2, elementos: rut2, caida: true, elementoCaida: 7 }] }, 1);
+      add('entreno_tra', g2.id, g2.id, { fecha: d(-1), notas: 'Me caí en la bola fuera', pasadas: [{ tipo: 'completa', rutina: 'libre', tof: 13.2, elementos: rut2, caida: true, elementoCaida: 7 }], wellness: { cansancio: 9, estres: 8, dolor: 6 } }, 1);
       add('entreno_dmt', g3.id, g3.id, { fecha: d(-1), entradas: [{ elemento: D('b42', ''), reps: 8 }], salidas: [{ elemento: D('b800', 'o'), reps: 6 }], pases: [{ ...pase('b4', '/', 'b800', 'o'), zona: 'azul', pasos: 0, cambio: '' }, { ...pase('f41', '<', 'b42', ''), zona: 'amarillo', pasos: 2, cambio: 'amarillo-rojo' }], notas: '' }, 1);
       add('ejercicio', c.id, null, { area: 'tobillos', nombre: 'Elevaciones de talón a una pierna', descripcion: 'Sube despacio y baja en 3 segundos.', dosis: '3 × 15 por pierna', imagen: null });
       add('ejercicio', c.id, null, { area: 'core', nombre: 'Hollow hold', descripcion: 'Espalda baja pegada al suelo, brazos estirados.', dosis: '4 × 30 s', imagen: null });
       add('ejercicio', c.id, null, { area: 'explosividad', nombre: 'Saltos al cajón', descripcion: 'Aterriza suave, rodillas alineadas.', dosis: '4 × 6', imagen: null });
       const asis = [[3, [g2.id]], [5, []], [7, [g2.id, g3.id]], [10, [g3.id]]];
       asis.forEach(([n, aus]) => add('asistencia', c.id, null, { fecha: d(-n), ausentes: aus, presentes: [g1.id, g2.id, g3.id].filter(x => !aus.includes(x)) }, n));
+      add('ausencia', g3.id, g3.id, { fecha: d(0), fechaFin: null, motivo: 'estudios', texto: 'Tengo examen mañana' });
+      add('resultado', g1.id, g1.id, { competicion: 'Trofeo de invierno', fecha: d(-12), aparato: 'tra', pases: [{ nombre: 'Libre', nota: 46.215 }, { nombre: 'Obligatorio', nota: 41.87 }], total: null, posicion: 2 }, 12);
+      add('resultado', g1.id, g1.id, { competicion: 'Trofeo de invierno', fecha: d(-12), aparato: 'dmt', pases: [{ nombre: 'Pase 1', nota: 25.4 }, { nombre: 'Pase 2', nota: 24.9 }], total: null, posicion: 4 }, 12);
       s.yo = g1.id; this._g(s);
     },
     async borrarTodo() { this._g({ perfiles: [], registros: [], yo: null }); },
