@@ -41,6 +41,9 @@
 
   const S = { abiertos: {}, vurl: {}, perfil: null, vista: 'inicio', p: {}, draft: {}, modal: null, cache: {}, toast: null, hist: [] };
   const coach = () => S.perfil && S.perfil.rol === 'entrenador';
+  // Bonus de triples (§17.1.7): chicas a partir del 3.º, chicos a partir del 6.º
+  const umbralTriples = p => (p?.datos?.sexo === 'f' ? 2 : 5);
+  const SEXO = { f: 'Chica', m: 'Chico' };
   const CATS_OBLIG = ['11-12', '13-14', '15-16'];
   const conObligatorio = p => CATS_OBLIG.includes((p || S.perfil || {}).categoria);
   const RUT = { libre: 'Libre', obligatorio: 'Obligatorio' };
@@ -75,6 +78,14 @@
     calendario: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
     atras: '<path d="M15 5l-7 7 7 7"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    sig: '<path d="M9 5l7 7-7 7"/>',
+    copa: '<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8 20h8"/>',
+    informe: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 17v-3M12 17v-6M15 17v-4"/>',
+    medalla: '<circle cx="12" cy="15" r="5"/><path d="M8.5 11 6 3h4l2 5 2-5h4l-2.5 8"/>',
+    estrella: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8 6.8 19.6l1-5.8L3.5 9.7l5.9-.8z"/>',
+    tirita: '<rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="M10.5 10.5h.01M13.5 13.5h.01M13.5 10.5h.01M10.5 13.5h.01"/>',
+    pesa: '<path d="M6 7v10M18 7v10M3 9.5v5M21 9.5v5M6 12h12"/>',
+    perfil: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.4 4.1-6.5 8-6.5s7 2.1 8 6.5"/>',
   };
   const ico = n => `<svg viewBox="0 0 24 24" class="ico" aria-hidden="true">${I[n]}</svg>`;
 
@@ -161,7 +172,7 @@
       <div class="cab-t"><b>${esc(TITULOS[S.vista] || 'Entrenos')}</b><small>${esc(S.perfil?.nombre || '')}${coach() ? ' · entrenador/a' : ''}</small></div>
       ${DB.modo === 'demo' ? '<button class="pill demo" data-act="cambiarUsuario">Prueba · cambiar</button>' : ''}</header>`;
   }
-  const TITULOS = { resultados: 'Mis resultados', inicio: 'Inicio', rutina: 'Mi rutina', entreno: 'Entrenos', objetivos: 'Objetivos', mas: 'Más', competiciones: 'Competiciones', pendientes: 'Por aprender', lesiones: 'Lesiones y dolor', prep: 'Preparación física', perfil: 'Mi perfil', equipo: 'Equipo', gimnasta: 'Gimnasta', asistencia: 'Asistencia', calendario: 'Calendario y avisos', objetivosEquipo: 'Objetivos del equipo' };
+  const TITULOS = { clasificacion: 'Clasificación', informe: 'Informe del mes', resultados: 'Mis resultados', inicio: 'Inicio', rutina: 'Mi rutina', entreno: 'Entrenos', objetivos: 'Objetivos', mas: 'Más', competiciones: 'Competiciones', pendientes: 'Por aprender', lesiones: 'Lesiones y dolor', prep: 'Preparación física', perfil: 'Mi perfil', equipo: 'Equipo', gimnasta: 'Gimnasta', asistencia: 'Asistencia', calendario: 'Calendario y avisos', objetivosEquipo: 'Objetivos del equipo' };
   function nav() {
     const tabs = coach()
       ? [['inicio', 'Inicio'], ['equipo', 'Equipo'], ['asistencia', 'Asistencia'], ['calendario', 'Calendario'], ['mas', 'Más']]
@@ -180,6 +191,22 @@
       ${d ? `<div class="num ent"><b>${e}</b><small>${e === 1 ? 'entreno' : 'entrenos'}</small></div>` : ''}</div>
       <div><small>Próxima competición</small><h2>${esc(prox.datos.nombre)}</h2><p>${esc(fmtF(prox.datos.fecha))}${prox.datos.hora ? ' · ' + esc(prox.datos.hora) : ''}${prox.datos.lugar ? ' · ' + esc(prox.datos.lugar) : ''}</p></div></section>`;
   }
+  // ---------- ilustraciones (dibujos propios, en SVG) ----------
+  const ILU = {
+    tra: `<path class="i-f" d="M8 44h48"/><path class="i-f" d="M12 44l-4 14M52 44l4 14M14 44l2 6M50 44l-2 6"/><path class="i-b" d="M14 44q18 7 36 0"/><path class="i-s" d="M17 44l2 2M23 46l1 2M41 46l-1 2M47 44l-2 2"/>
+      <circle class="i-p" cx="32" cy="8" r="4"/><path class="i-p" d="M32 13v14M32 16l-6-6M32 16l6-6M32 27l-4 10M32 27l4 10"/><path class="i-m" d="M20 30q-4-8 2-14M44 30q4-8-2-14"/>`,
+    dmt: `<path class="i-f" d="M2 56h60"/><path class="i-f" d="M6 56l14-14h20l2 14"/><path class="i-b" d="M8 54l12-12h20"/><rect class="i-c" x="44" y="47" width="18" height="9" rx="2"/>
+      <circle class="i-p" cx="33" cy="9" r="5"/><path class="i-p" d="M28 15q-9 9 0 17q7 4 13-3M31 20l10 3M30 29l11 5"/><path class="i-m" d="M18 34q1-18 12-28M50 14q5 10 0 22"/>`,
+    lesion: `<circle class="i-p" cx="28" cy="11" r="5"/><path class="i-p" d="M28 17v18M28 22l-8 8M28 22l10 6M28 35l-6 18M28 35l5 18"/><rect class="i-v" x="29" y="41" width="7" height="6" rx="1.5" transform="rotate(14 32 44)"/>
+      <path class="i-f" d="M44 26l4 30M41 26h6"/><path class="i-r" d="M50 8v8M46 12h8"/>`,
+    video: `<rect class="i-p" x="8" y="18" width="34" height="28" rx="5"/><path class="i-p" d="M42 28l14-8v24l-14-8z"/><path class="i-r" d="M20 26l10 6-10 6z"/>`,
+    aviso: `<path class="i-p" d="M10 26v12h8l18 10V16L18 26z"/><path class="i-p" d="M18 38l4 12h6l-3-11"/><path class="i-m" d="M44 24q4 8 0 16M50 19q7 13 0 26"/>`,
+    ausencia: `<rect class="i-p" x="10" y="14" width="44" height="40" rx="5"/><path class="i-p" d="M10 24h44M22 9v9M42 9v9"/><path class="i-r" d="M26 32l12 12M38 32L26 44"/>`,
+    corazon: `<path class="i-p" d="M32 52S10 39 10 24a10 10 0 0 1 22-6 10 10 0 0 1 22 6c0 15-22 28-22 28z"/><path class="i-r" d="M16 32h8l4-7 5 13 4-6h11"/>`,
+    objetivo: `<circle class="i-p" cx="32" cy="32" r="21"/><circle class="i-p" cx="32" cy="32" r="11"/><circle class="i-r" cx="32" cy="32" r="3" style="fill:var(--amarillo)"/>`,
+  };
+  const ilu = (n, cls = '') => `<span class="ilu ilu-${n} ${cls}" aria-hidden="true"><svg viewBox="0 0 64 64">${ILU[n]}</svg></span>`;
+  const secTit = (n, t, der = '') => `<div class="tit sec-ilu">${ilu(n)}<h3>${t}</h3>${der}</div>`;
   const avisoHTML = a => `<div class="aviso t-${esc(a.datos.tipo)}"><small>${esc(TIPO_AVISO[a.datos.tipo] || 'Aviso')} · ${esc(fmtF(a.datos.fecha))}</small><b>${esc(a.datos.titulo)}</b>${a.datos.texto ? `<p>${esc(a.datos.texto)}</p>` : ''}${coach() ? `<div class="fila"><button class="mini" data-act="editarAviso" data-id="${a.id}">Editar</button><button class="mini" data-act="borrar" data-id="${a.id}">Borrar</button></div>` : ''}</div>`;
   const ausHTML = (a, conNombre, nom = '') => `<div class="aviso ausencia"><small>${conNombre ? esc(nom) + ' · ' : ''}${a.datos.fecha === hoy() ? 'Hoy' : esc(fmtF(a.datos.fecha))}${a.datos.fechaFin && a.datos.fechaFin > a.datos.fecha ? ' – ' + esc(fmtF(a.datos.fechaFin)) : ''}</small><b>${esc(MOTIVOS[a.datos.motivo] || 'No viene')}</b>${a.datos.texto ? `<p>${esc(a.datos.texto)}</p>` : ''}${a.autor === S.perfil?.id ? `<button class="mini" data-act="borrar" data-id="${a.id}">Borrar</button>` : ''}</div>`;
   const ausenteEl = (a, f) => a.datos.fecha <= f && (a.datos.fechaFin || a.datos.fecha) >= f;
@@ -187,10 +214,107 @@
   const avatar = (p, cls = '') => p?.datos?.foto ? `<img class="avatar ${cls}" src="${esc(p.datos.foto)}" alt="">` : `<span class="avatar ${cls}" aria-hidden="true">${esc(iniciales(p?.nombre))}</span>`;
   const tags = ds => (ds || []).map(d => `<span class="tag ${d}">${d === 'dmt' ? 'DMT' : 'TRA'}</span>`).join(' ');
   const ESQ = { atras: 'Esqueleto atrás', adelante: 'Esqueleto adelante' };
+  const ESQ_AYUDA = {
+    adelante: 'Solo haces los elementos hacia delante del ejercicio. Los que son hacia atrás se cambian por mortales básicos atrás.',
+    atras: 'Solo haces los elementos hacia atrás del ejercicio. Los que son hacia delante se cambian por baranis (4 1).'
+  };
+  // Sentido de un elemento de trampolín: 'f' adelante, 'b' atrás, '' salto sin mortal
+  const SIMPLES_DIR = { t40: 'f', t41: 'f', t43: 'f', t45: 'f', t47: 'f', t50: 'f', t51: 'f', t3a: 'f', t4b: 'b', t42: 'b', t44: 'b', t46: 'b', t3b: 'b' };
+  const DIR_TRA = {}; EL.TRA_GRUPOS.forEach(g => g.items.forEach(i => { const n = g.g.toLowerCase(); DIR_TRA[i.id] = SIMPLES_DIR[i.id] || (n.includes('adelante') ? 'f' : n.includes('atrás') ? 'b' : i.m >= 2 ? (+String(i.code).trim().split(/\s+/).pop() % 2 ? 'f' : 'b') : ''); }));
+  const dirEl = e => !e ? '' : e.cat === 'tra' ? (DIR_TRA[e.id] || '') : (e.d || '');
+  // Esqueleto de una rutina: los elementos del otro sentido se cambian por un básico
+  function esqueleto(els, tipo) {
+    return (els || []).filter(Boolean).map(e => {
+      const d = dirEl(e);
+      if (tipo === 'adelante' && d === 'b') return { ...EL.tra('t4b', 'o'), cambiado: true };
+      if (tipo === 'atras' && d === 'f') return { ...EL.tra('t41', 'o'), cambiado: true };
+      return e;
+    });
+  }
+  const listaEsq = l => `<ol class="rut ver">${l.map((e, i) => `<li class="${e.cambiado ? 'cambiado' : ''}"><span class="n">${i + 1}</span><span>${esc(EL.txt(e))}${e.cambiado ? ' <small>(cambiado)</small>' : ''}</span></li>`).join('')}</ol>`;
+  // ¿Un ejercicio completo tiene elementos distintos a la rutina apuntada?
+  const esModificada = (x, rut) => (x.elementos || []).some((e, i) => EL.clave(e) !== EL.clave((rut || [])[i]));
+
+  // ----- Clasificación por puntos -----
+  const PUNTOS = { completa: 20, modificada: 10, objetivo: 5, muelle: -3 };
+  const puntosDe = c => c.completas * PUNTOS.completa + c.modificadas * PUNTOS.modificada + c.objetivos * PUNTOS.objetivo + c.muelles * PUNTOS.muelle;
+  const mesDe = f => String(f || hoy()).slice(0, 7);
+  const finMes = m => { const [y, mm] = m.split('-').map(Number); return fechaTxt(new Date(y, mm, 0)); };
+  const mesTxt = m => { const [y, mm] = m.split('-').map(Number); return `${MESES_L[mm - 1]} ${y}`; };
+  const MESES_L = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const mesMas = (m, n) => { const [y, mm] = m.split('-').map(Number); const d = new Date(y, mm - 1 + n, 1); return fechaTxt(d).slice(0, 7); };
+  async function clasificacion(mes) {
+    const [filas, ps] = await Promise.all([DB.clasificacion(mes + '-01', finMes(mes)), P()]);
+    return ps.filter(p => p.rol === 'gimnasta').map(p => {
+      const f = filas.find(x => x.gimnasta === p.id) || {};
+      const c = { completas: +f.completas || 0, modificadas: +f.modificadas || 0, objetivos: +f.objetivos || 0, muelles: +f.muelles || 0 };
+      return { p, c, pts: puntosDe(c) };
+    }).sort((a, b) => b.pts - a.pts || a.p.nombre.localeCompare(b.p.nombre));
+  }
+
+  // ----- Cama elástica: marcas de cada salto para el HD -----
+  // Dibujo de 214 × 428 (la cama mide 2,14 × 4,28 m), a lo largo en vertical. Zonas del dibujo de jueces que mandó Nico:
+  // centro 0,0 · a cada lado (a lo largo) 0,1 · bandas laterales y extremos 0,3 · esquinas 0,5
+  const HD_X = [52, 162], HD_Y = [104, 154, 276, 324];
+  const dedHD = p => {
+    const lado = p.x < HD_X[0] || p.x > HD_X[1], extremo = p.y < HD_Y[0] || p.y > HD_Y[3];
+    if (lado) return extremo ? 0.5 : 0.3;
+    if (extremo) return 0.3;
+    return p.y >= HD_Y[1] && p.y <= HD_Y[2] ? 0 : 0.1;
+  };
+  // H = elementos válidos (10 si no hay caída) − suma de deducciones
+  const calcHD = (m, max = 10) => { const l = (m || []).slice(0, max); const ded = Math.round(l.reduce((a, p) => a + dedHD(p), 0) * 10) / 10; return { n: l.length, ded, H: Math.round(Math.max(0, max - ded) * 10) / 10 }; };
+  const camaFondo = `<rect x="0" y="0" width="214" height="428" class="z3"/>
+    <rect x="0" y="0" width="52" height="104" class="z5"/><rect x="162" y="0" width="52" height="104" class="z5"/><rect x="0" y="324" width="52" height="104" class="z5"/><rect x="162" y="324" width="52" height="104" class="z5"/>
+    <rect x="52" y="104" width="110" height="220" class="z1"/><rect x="52" y="154" width="110" height="122" class="z0"/>
+    <g class="lin"><rect x="0" y="0" width="214" height="428"/><line x1="52" y1="0" x2="52" y2="428"/><line x1="162" y1="0" x2="162" y2="428"/><line x1="0" y1="104" x2="214" y2="104"/><line x1="0" y1="324" x2="214" y2="324"/><line x1="52" y1="154" x2="162" y2="154"/><line x1="52" y1="276" x2="162" y2="276"/></g>
+    <line x1="107" y1="200" x2="107" y2="230" class="eje"/><line x1="92" y1="215" x2="122" y2="215" class="eje"/>
+    <text x="26" y="56" class="zt">0,5</text><text x="188" y="56" class="zt">0,5</text><text x="26" y="380" class="zt">0,5</text><text x="188" y="380" class="zt">0,5</text>
+    <text x="107" y="56" class="zt">0,3</text><text x="107" y="380" class="zt">0,3</text><text x="26" y="218" class="zt">0,3</text><text x="188" y="218" class="zt">0,3</text>
+    <text x="107" y="134" class="zt">0,1</text><text x="107" y="304" class="zt">0,1</text><text x="107" y="248" class="zt">0,0</text>`;
+  function camaHTML(k, marcas, editable, max = 10) {
+    const m = marcas || []; const c = calcHD(m, max);
+    return `<div class="dibujo"><svg class="cama" viewBox="0 0 214 428" ${editable ? `data-act="marcaCama" data-k="${k}"` : ''} role="img" aria-label="Cama elástica con ${m.length} marcas">${camaFondo}
+      ${m.map((p, i) => `<g class="marca"><circle cx="${p.x}" cy="${p.y}" r="12"/><text x="${p.x}" y="${p.y + 4}">${i + 1}</text></g>`).join('')}</svg>
+      <div class="dib-info">${editable ? `<p class="ayuda">Toca la cama donde cae cada salto, en orden (hasta 10).</p>` : ''}
+      <p><b>${c.n}/${max}</b> saltos marcados</p><p>Deducción <b>−${f1(c.ded)}</b></p><p class="hd-n">H <b>${f1(c.H)}</b></p>
+      ${editable && m.length ? `<div class="fila"><button type="button" class="mini" data-act="quitarMarca" data-k="${k}">Quitar última</button><button type="button" class="mini" data-act="borrarMarcas" data-k="${k}">Borrar</button></div>` : ''}
+      <p class="ayuda">Zonas y deducciones del dibujo de jueces.</p></div></div>`;
+  }
+  // ----- Colchoneta de DMT con rectángulos: rojo (zona A), amarillo (B), azul (C) -----
+  // Un toque = clavado. Cada toque más = un paso (a otra zona o dentro de la misma).
+  // FIG DMT 2025-2028: caer en B penaliza 0,6 y en C 1,0 (§18.8.1-2); pasar de A a B, de A a C o de B a C penaliza 0,2 (§18.8.3);
+  // cada paso resta 0,1 de ejecución, máximo 0,3 por falta de estabilidad (§19.2.2.1).
+  const DIANA = [['rojo', 'A', 0, 40, 55], ['amarillo', 'B', 0.6, 67, 96], ['azul', 'C', 1.0, 92, 136]];
+  const zonaDiana = p => { for (let i = 0; i < DIANA.length; i++) { const [, , , rx, ry] = DIANA[i]; if (Math.abs(p.x - 100) <= rx && Math.abs(p.y - 150) <= ry) return i; } return 2; };
+  function calcAterr(t) {
+    if (!t || !t.length) return null;
+    const z = t.map(zonaDiana); let salidas = 0;
+    for (let i = 1; i < z.length; i++) if (z[i] > z[i - 1]) salidas++;
+    const pasos = t.length - 1;
+    return { zonas: z.map(i => DIANA[i][0]), pasos, salidas, P: Math.round((DIANA[z[0]][2] + 0.2 * salidas) * 10) / 10, aterr: Math.min(0.3, pasos / 10), clavado: pasos === 0 };
+  }
+  const nomZ = z => (ZONAS_DMT[z] || z).toLowerCase();
+  const aterrTexto = a => !a ? '' : a.clavado ? `Clavado en ${nomZ(a.zonas[0])}`
+    : `Cae en ${nomZ(a.zonas[0])} y da ${a.pasos} ${a.pasos === 1 ? 'paso' : 'pasos'} (${a.zonas.map(nomZ).join(' → ')})`;
+  function dianaHTML(k, toques, editable) {
+    const t = toques || []; const a = calcAterr(t);
+    return `<div class="dibujo"><svg class="diana" viewBox="0 0 200 300" ${editable ? `data-act="marcaDiana" data-k="${k}"` : ''} role="img" aria-label="Colchoneta de DMT. ${esc(aterrTexto(a) || 'Sin marcar')}">
+      <rect x="0" y="0" width="200" height="300" rx="10" class="d-fondo"/>${DIANA.slice().reverse().map(([z, , , rx, ry]) => `<rect x="${100 - rx}" y="${150 - ry}" width="${2 * rx}" height="${2 * ry}" rx="6" class="d-${z}"/>`).join('')}
+      <text x="100" y="12" class="zt">↓ llegada del pase</text>
+      ${t.map((p, i) => `<g class="${i ? 'paso-m' : 'marca'}">${i ? `<rect x="${p.x - 9}" y="${p.y - 9}" width="18" height="18" rx="5"/>` : `<circle cx="${p.x}" cy="${p.y}" r="11"/>`}<text x="${p.x}" y="${p.y + 4}">${i || 'C'}</text></g>`).join('')}</svg>
+      <div class="dib-info">${editable ? `<p class="ayuda">Toca dónde caes: un toque = clavado. Si das pasos, toca después dónde pones cada uno (en otra zona o en la misma).</p>` : ''}
+      ${a ? `<p><b>${esc(aterrTexto(a))}</b></p><p>Penalización zona <b>−${f1(a.P)}</b></p><p>Pasos <b>−${f1(a.aterr)}</b> de ejecución</p>` : '<p>Sin marcar</p>'}
+      ${editable && t.length ? `<div class="fila"><button type="button" class="mini" data-act="quitarMarca" data-k="${k}">Quitar última</button><button type="button" class="mini" data-act="borrarMarcas" data-k="${k}">Borrar</button></div>` : ''}
+      <p class="ayuda">Rojo sin penalización · amarillo −0,6 · azul −1,0 · salir a una zona peor −0,2 · cada paso −0,1 (máx. 0,3).</p></div></div>`;
+  }
+  // Coordenadas de un toque dentro del dibujo
+  const toqueSvg = (el, e, w, h) => { const svg = el.closest('svg'); const r = svg.getBoundingClientRect(); return { x: Math.round(Math.min(w, Math.max(0, (e.clientX - r.left) / r.width * w))), y: Math.round(Math.min(h, Math.max(0, (e.clientY - r.top) / r.height * h))) }; };
   // Selector de vídeo: el archivo se guarda en el borrador, así no se pierde al redibujar la pantalla
   const elegirVideo = (k, f) => f ? `<p class="video-listo">✓ Vídeo listo: ${esc(f.name || 'vídeo')} <button type="button" class="mini" data-act="quitarVid" data-k="${k}">Quitar</button></p>`
     : `<label class="subir-video">Elegir vídeo de la galería<input type="file" accept="video/*" data-vid="${k}"></label>
       <p class="ayuda">Opcional, para que tu entrenador/a lo puntúe. Se comprime al guardar y se borra cuando lo puntúa.</p>`;
+  const sinTilde = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const vacio = t => `<p class="vacio">${esc(t)}</p>`;
   const estrellas = n => n ? `<span class="estrellas" aria-label="${n} de 5">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>` : '';
 
@@ -217,8 +341,9 @@
     return `<ul class="lista">${lista.map(r => {
       const d = r.datos, nom = conNombre ? (ps.find(p => p.id === r.gimnasta) || {}).nombre : '';
       const notas = itemsDe(r).filter(x => x.puntuacion).map(x => x.puntuacion.total);
-      const badge = porPuntuar(r) ? '<span class="pill alerta">Vídeo por puntuar</span>' : notas.length ? `<span class="pill ok">${f2(Math.max(...notas))}</span>` : '';
-      return `<li class="${r.tipo === 'entreno_dmt' ? 'dmt' : 'tra'}"><button class="fila-btn" data-act="verEntreno" data-id="${r.id}"><span><b>${conNombre ? esc(nom) + ' · ' : ''}${esc(fmtF(d.fecha))}</b><small>${esc(resumenEntreno(r).replace(/^(Trampolín|DMT) · /, ''))}</small></span><span class="der">${tags([r.tipo === 'entreno_dmt' ? 'dmt' : 'tra'])}${estrellas(d.valoracion)}${badge}</span></button></li>`;
+      const nPend = itemsDe(r).filter(x => x.video && !x.puntuacion).length;
+      const badge = `${notas.length ? `<span class="pill ok" title="Mejor nota del entreno">★ ${f2(Math.max(...notas))}</span>` : ''}${nPend ? `<span class="pill alerta">${nPend === 1 ? 'Vídeo' : nPend + ' vídeos'} por puntuar</span>` : ''}`;
+      return `<li class="${r.tipo === 'entreno_dmt' ? 'dmt' : 'tra'}"><button class="fila-btn con-ilu" data-act="verEntreno" data-id="${r.id}">${ilu(r.tipo === 'entreno_dmt' ? 'dmt' : 'tra', 'mini-ilu')}<span><small class="disc-n">${r.tipo === 'entreno_dmt' ? 'Doble minitramp' : 'Trampolín'}</small><b>${conNombre ? esc(nom) + ' · ' : ''}${esc(fmtF(d.fecha))}</b><small>${esc(resumenEntreno(r).replace(/^(Trampolín|DMT) · /, ''))}</small></span><span class="der">${estrellas(d.valoracion)}${badge}</span></button></li>`;
     }).join('')}</ul>`;
   }
 
@@ -251,6 +376,7 @@
       <label>Nombre<input id="on-nombre" data-b="on.nombre" value="${esc(d.nombre)}" required autocomplete="given-name"></label>
       <fieldset><legend>Soy</legend><div class="seg">${[['gimnasta', 'Gimnasta'], ['entrenador', 'Entrenador/a']].map(([v, t]) => `<button type="button" data-act="setD" data-k="on.rol" data-v="${v}" class="${d.rol === v ? 'on' : ''}">${t}</button>`).join('')}</div></fieldset>
       ${d.rol === 'gimnasta' ? `
+        <fieldset><legend>Soy</legend><div class="seg">${Object.entries(SEXO).map(([v, t]) => `<button type="button" data-act="setD" data-k="on.sexo" data-v="${v}" class="${d.sexo === v ? 'on' : ''}">${t}</button>`).join('')}</div></fieldset>
         <label>Categoría<select id="on-cat" data-b="on.categoria" required><option value="">Elige…</option>${CATS.map(c => `<option${d.categoria === c ? ' selected' : ''}>${c}</option>`).join('')}</select></label>
         <fieldset><legend>Disciplina</legend><div class="seg">${[['tra', 'Trampolín'], ['dmt', 'Doble minitramp'], ['ambas', 'Las dos']].map(([v, t]) => {
           const on = v === 'ambas' ? d.disciplinas.length === 2 : d.disciplinas.length === 1 && d.disciplinas[0] === v;
@@ -278,11 +404,11 @@
       const pend = ents.filter(porPuntuar);
       const activas = les.filter(l => l.datos.activa);
       return `${banner}${cuentaAtras(comps, avisos)}
-        <section><div class="tit"><h3>Vídeos por puntuar</h3><span class="pill">${pend.length}</span></div>${pend.length ? await listaEntrenos(pend, true) : vacio('No hay vídeos pendientes.')}</section>
-        <section><div class="tit"><h3>Ausencias avisadas</h3><span class="pill">${ausP.length}</span></div>${ausP.length ? ausP.map(a => ausHTML(a, true, nomG(a.gimnasta))).join('') : vacio('Nadie ha avisado de que falta.')}</section>
-        ${wAlert.length ? `<section><div class="tit"><h3>Wellness para vigilar</h3><span class="pill alerta">${wAlert.length}</span></div><ul class="lista">${wAlert.map(r => `<li><button class="fila-btn" data-act="verEntreno" data-id="${r.id}"><span><b>${esc(nomG(r.gimnasta))} · ${esc(fmtF(r.datos.fecha))}</b><small>${wellResumen(r.datos.wellness)}</small></span></button></li>`).join('')}</ul></section>` : ''}
-        <section><div class="tit"><h3>Lesiones activas</h3><span class="pill">${activas.length}</span></div>${activas.length ? `<ul class="lista">${activas.map(l => `<li><button class="fila-btn" data-act="verGimnasta" data-id="${l.gimnasta}" data-tab="lesiones"><span><b>${esc(gs.find(g => g.id === l.gimnasta)?.nombre || '—')}</b><small>${esc(l.datos.tipo)} · ${esc(l.datos.zona)} · ${l.datos.intensidad}/10</small></span></button></li>`).join('')}</ul>` : vacio('Nadie tiene lesiones activas.')}</section>
-        <section><div class="tit"><h3>Avisos</h3><button class="mini" data-act="tab" data-v="calendario">Nuevo aviso</button></div>${avisosR.map(avisoHTML).join('') || vacio('Sin avisos.')}</section>
+        <section>${secTit('video', 'Vídeos por puntuar', `<span class="pill">${pend.length}</span>`)}${pend.length ? await listaEntrenos(pend, true) : vacio('No hay vídeos pendientes.')}</section>
+        <section>${secTit('ausencia', 'Ausencias avisadas', `<span class="pill">${ausP.length}</span>`)}${ausP.length ? ausP.map(a => ausHTML(a, true, nomG(a.gimnasta))).join('') : vacio('Nadie ha avisado de que falta.')}</section>
+        ${wAlert.length ? `<section>${secTit('corazon', 'Wellness para vigilar', `<span class="pill alerta">${wAlert.length}</span>`)}<ul class="lista">${wAlert.map(r => `<li><button class="fila-btn" data-act="verEntreno" data-id="${r.id}"><span><b>${esc(nomG(r.gimnasta))} · ${esc(fmtF(r.datos.fecha))}</b><small>${wellResumen(r.datos.wellness)}</small></span></button></li>`).join('')}</ul></section>` : ''}
+        <section class="sec-lesion">${secTit('lesion', 'Lesiones activas', `<span class="pill">${activas.length}</span>`)}${activas.length ? `<ul class="lista">${activas.map(l => `<li><button class="fila-btn" data-act="verGimnasta" data-id="${l.gimnasta}" data-tab="lesiones"><span><b>${esc(gs.find(g => g.id === l.gimnasta)?.nombre || '—')}</b><small>${esc(l.datos.tipo)} · ${esc(l.datos.zona)} · ${l.datos.intensidad}/10</small></span></button></li>`).join('')}</ul>` : vacio('Nadie tiene lesiones activas.')}</section>
+        <section class="tablon">${secTit('aviso', 'Avisos', '<button class="mini" data-act="tab" data-v="calendario">Nuevo aviso</button>')}${avisosR.map(avisoHTML).join('') || vacio('Sin avisos.')}</section>
         <p class="pie">${gs.length} gimnastas en el equipo.</p>`;
     }
     const yo = S.perfil.id;
@@ -294,10 +420,12 @@
       <div class="fila"><button class="btn grande" data-act="tab" data-v="entreno">Apuntar entreno</button></div>
       <button class="btn sec" data-act="nuevaAusencia">No puedo ir a entrenar</button>
       ${misAus.length ? `<section><h3>Mis avisos de ausencia</h3>${misAus.map(a => ausHTML(a, false)).join('')}</section>` : ''}
+      ${!S.perfil.datos?.sexo ? `<div class="tarjeta instalar"><b>Dinos si eres chica o chico</b><p>Lo necesita la app para calcular bien el bonus de triples de tu rutina.</p><button class="mini" data-act="ir" data-v="perfil">Ir a mi perfil</button></div>` : ''}
       ${!S.perfil.datos?.foto ? `<div class="tarjeta instalar"><b>Pon tu foto de perfil</b><p>Así tu entrenador/a te reconoce más fácilmente.</p><button class="mini" data-act="ir" data-v="perfil">Añadir foto</button></div>` : ''}
       ${activa ? `<div class="tarjeta aviso-err"><b>Tienes una lesión activa</b><p>${esc(activa.datos.zona)} · ${activa.datos.intensidad}/10. Avísala a tu entrenador/a.</p><button class="mini" data-act="ir" data-v="lesiones">Ver</button></div>` : ''}
-      <section><div class="tit"><h3>Para hoy y esta semana</h3><button class="mini" data-act="tab" data-v="objetivos">Todos</button></div>${hoyObj.length ? `<ul class="checks">${hoyObj.map(objetivoItem).join('')}</ul>` : vacio('Sin objetivos para hoy.')}</section>
-      <section><div class="tit"><h3>Avisos</h3></div>${avisosR.map(avisoHTML).join('') || vacio('Sin avisos.')}</section>
+      ${await tarjetaClasif()}
+      <section>${secTit('objetivo', 'Para hoy y esta semana', '<button class="mini" data-act="tab" data-v="objetivos">Todos</button>')}${hoyObj.length ? `<ul class="checks">${hoyObj.map(objetivoItem).join('')}</ul>` : vacio('Sin objetivos para hoy.')}</section>
+      <section class="tablon">${secTit('aviso', 'Avisos')}${avisosR.map(avisoHTML).join('') || vacio('Sin avisos.')}</section>
       <section><div class="tit"><h3>Últimos entrenos</h3></div>${await listaEntrenos(ents.slice(0, 3))}</section>`;
   };
 
@@ -309,11 +437,11 @@
       const bloque = (k, campo, titulo) => {
         const els = S.draft[k] || (S.draft[k] = (rec?.datos[campo] || []).slice());
         while (els.length < 10) els.push(null);
-        const dd = EL.ddRutina(els);
+        const dd = EL.ddRutina(els, null, umbralTriples(S.perfil));
         return `<section class="tarjeta tra"><div class="tit"><h2>${titulo} <span class="tag tra">TRA</span></h2><span class="dd">D ${f1(dd.total)}</span></div>
           <ol class="rut">${els.map((e, i) => `<li><span class="n">${i + 1}</span>${selEl(k + '.' + i, e, 'tra')}<span class="v${dd.repetidos[i] ? ' rep' : ''}">${e ? f1(dd.det[i]) : ''}</span></li>`).join('')}</ol>
           ${dd.repetidos.some(Boolean) ? '<p class="ayuda">Los elementos repetidos no suman dificultad.</p>' : ''}
-          ${dd.bonus ? `<p class="ayuda">Incluye +${f1(dd.bonus)} por ${dd.triples} triples (0,3 por cada triple a partir del sexto).</p>` : ''}
+          ${dd.bonus ? `<p class="ayuda">Incluye +${f1(dd.bonus)} por ${dd.triples} triples (0,3 por cada triple diferente a partir del ${umbralTriples(S.perfil) + 1}.º).</p>` : ''}
           <button class="btn" data-act="guardarRutina" data-id="${rec?.id || ''}">Guardar rutinas</button></section>`;
       };
       html += bloque('rut', 'elementos', conObligatorio() ? 'Ejercicio libre' : 'Rutina de trampolín');
@@ -337,7 +465,7 @@
   V.entreno = async () => {
     const yo = S.perfil.id;
     const disc = S.p.disc || (tiene('tra') ? 'tra' : 'dmt');
-    const seg = tiene('tra') && tiene('dmt') ? `<div class="seg ancho">${['tra', 'dmt'].map(d => `<button data-act="setP" data-k="disc" data-v="${d}" class="${disc === d ? 'on' : ''} b-${d}">${DISC[d]}</button>`).join('')}</div>` : '';
+    const seg = tiene('tra') && tiene('dmt') ? `<div class="seg ancho con-img">${['tra', 'dmt'].map(d => `<button data-act="setP" data-k="disc" data-v="${d}" class="${disc === d ? 'on' : ''} b-${d}">${ilu(d)}<span>${DISC[d]}</span></button>`).join('')}</div>` : `<div class="disc-cab ${disc}">${ilu(disc)}<b>${DISC[disc]}</b></div>`;
     const form = disc === 'tra' ? await formTra(yo) : await formDmt(yo);
     const ents = await L({ tipo: ['entreno_tra', 'entreno_dmt'], gimnasta: yo });
     return `${seg}<div class="${disc}">${form}</div><section><div class="tit"><h3>Historial</h3></div>${await listaEntrenos(ents)}</section>`;
@@ -346,7 +474,8 @@
   async function formTra(yo) {
     const rec = (await L({ tipo: 'rutina', gimnasta: yo }))[0]?.datos || {};
     const rutDe = k => (k === 'obligatorio' ? rec.obligatorio : rec.elementos) || [];
-    const d = S.draft.et || (S.draft.et = { fecha: hoy(), notas: '', pasadas: [], nueva: null });
+    const d = S.draft.et || (S.draft.et = { fecha: hoy(), notas: '', pasadas: [], nueva: null, muelles: 0 });
+    S._rut = rec;
     const nuevaBase = (tipo, prev = {}) => ({ tipo, rutina: tipo === 'obligatorio' ? 'obligatorio' : 'libre', desde: prev.desde || 1, hasta: prev.hasta || 10, reps: 1, elementos: rutDe(tipo === 'obligatorio' ? 'obligatorio' : 'libre').slice(), caida: false, elementoCaida: 10, tof: '' });
     const n = d.nueva || (d.nueva = nuevaBase('partes'));
     const tipoSel = n.tipo === 'partes' || n.tipo === 'otro' ? n.tipo : n.rutina;
@@ -358,10 +487,12 @@
       const sub = `<div class="seg ancho">${[['saltos', 'Salto a salto'], ['esqueleto', 'Esqueletos']].map(([v, t]) => `<button type="button" data-act="setD" data-k="et.nueva.modo" data-v="${v}" class="${modo === v ? 'on' : ''}">${t}</button>`).join('')}</div>`;
       if (modo === 'esqueleto') {
         cuerpo = `${sub}<div class="seg ancho">${Object.entries(ESQ).map(([v, t]) => `<button type="button" data-act="setD" data-k="et.nueva.esq" data-v="${v}" class="${(n.esq || 'atras') === v ? 'on' : ''}">${t}</button>`).join('')}</div>
+          <p class="ayuda esq-ayuda">${ESQ_AYUDA[n.esq || 'atras']}</p>
+          ${rutDe('libre').length ? listaEsq(esqueleto(rutDe('libre'), n.esq || 'atras')) : '<p class="ayuda">Apunta tu rutina en la pestaña Rutina para ver aquí tu esqueleto.</p>'}
           <label>¿Cuántos has hecho?<input id="et-veces" type="number" inputmode="numeric" min="1" data-b="et.nueva.veces" value="${esc(n.veces ?? 1)}"></label>
           <label class="check"><input type="checkbox" data-b="et.nueva.caida" ${n.caida ? 'checked' : ''}> Me he caído</label>`;
       } else {
-        const sal = n.saltos || (n.saltos = [null]); const dd = EL.ddRutina(sal);
+        const sal = n.saltos || (n.saltos = [null]); const dd = EL.ddRutina(sal, null, umbralTriples(S.perfil));
         cuerpo = `${sub}<p class="ayuda">Pon el elemento de cada salto, en orden.</p>
           <ol class="rut">${sal.map((e, i) => `<li class="con-x"><span class="n">${i + 1}</span>${selEl('et.nueva.saltos.' + i, e, 'tra')}<span class="v">${e ? f1(dd.det[i]) : ''}</span><button type="button" class="icobtn" data-act="quitarFila" data-k="et.nueva.saltos" data-i="${i}" aria-label="Quitar salto">${ico('x')}</button></li>`).join('')}</ol>
           <button type="button" class="mini" data-act="addSalto">+ Añadir salto</button>
@@ -377,7 +508,7 @@
         : `<p class="ayuda">Apunta primero tu rutina en la pestaña Rutina para ver aquí los elementos.</p>`}`;
     } else {
       const hasta = n.caida ? Math.max(0, +n.elementoCaida - 1) : null;
-      const dd = EL.ddRutina(n.elementos, hasta);
+      const dd = EL.ddRutina(n.elementos, hasta, umbralTriples(S.perfil));
       cuerpo = `${!rutDe(n.rutina).length ? `<p class="ayuda">Aún no has apuntado tu ejercicio ${RUT[n.rutina].toLowerCase()} en la pestaña Rutina.</p>` : ''}
         <label>Tiempo de vuelo (s)<input id="et-tof" type="number" inputmode="decimal" step="0.01" min="0" data-b="et.nueva.tof" value="${esc(n.tof)}"></label>
         <p class="ayuda">Si has cambiado algún elemento, elígelo en su número y la dificultad se recalcula.</p>
@@ -385,9 +516,10 @@
         <div class="tit"><span>Dificultad</span><span class="dd">D ${f1(dd.total)}</span></div>
         <label class="check"><input type="checkbox" data-b="et.nueva.caida" data-r ${n.caida ? 'checked' : ''}> Me he caído / he parado la rutina</label>
         ${n.caida ? `<label>¿En qué elemento?<select data-b="et.nueva.elementoCaida" data-r>${[...Array(10)].map((_, i) => `<option value="${i + 1}"${+n.elementoCaida === i + 1 ? ' selected' : ''}>Elemento ${i + 1}</option>`).join('')}</select></label>` : ''}
-        <h4>Vídeo</h4>${elegirVideo('et.nueva._file', n._file)}`;
+        <h4>Vídeo</h4>${elegirVideo('et.nueva._file', n._file)}
+        ${desplegable('hdTra', 'Marcar dónde caes en la cama (HD, opcional)', camaHTML('et.nueva.hd', n.hd, true))}`;
     }
-    const lista = d.pasadas.length ? `<ul class="lista pasadas">${d.pasadas.map((x, i) => `<li><span><b>${i + 1}. ${esc(resumenPasada(x))}</b>${x.tipo === 'completa' ? `<small>D ${f1(EL.ddRutina(x.elementos, x.caida ? +x.elementoCaida - 1 : null).total)}${x._file ? ' · con vídeo' : ''}</small>` : x.tipo === 'otro' && x.modo !== 'esqueleto' ? `<small>${esc((x.saltos || []).filter(Boolean).map(e => e.cat ? EL.txt(e) : (EL.fig(e) || e.n)).join(' · '))}</small>` : ''}</span><button type="button" class="icobtn" data-act="quitarFila" data-k="et.pasadas" data-i="${i}" aria-label="Quitar pasada">${ico('x')}</button></li>`).join('')}</ul>`
+    const lista = d.pasadas.length ? `<ul class="lista pasadas">${d.pasadas.map((x, i) => `<li><span><b>${i + 1}. ${esc(resumenPasada(x))}</b>${x.tipo === 'completa' ? `<small>D ${f1(EL.ddRutina(x.elementos, x.caida ? +x.elementoCaida - 1 : null, umbralTriples(S.perfil)).total)}${x._file ? ' · con vídeo' : ''}</small>` : x.tipo === 'otro' && x.modo !== 'esqueleto' ? `<small>${esc((x.saltos || []).filter(Boolean).map(e => e.cat ? EL.txt(e) : (EL.fig(e) || e.n)).join(' · '))}</small>` : ''}</span><button type="button" class="icobtn" data-act="quitarFila" data-k="et.pasadas" data-i="${i}" aria-label="Quitar pasada">${ico('x')}</button></li>`).join('')}</ul>`
       : '<p class="ayuda">Aún no hay pasadas. Apunta cada una con "Añadir pasada".</p>';
     return `<form class="tarjeta tra" data-f="entrenoTra"><div class="tit"><h2>Nuevo entreno · trampolín</h2></div>
       <label>Fecha<input id="et-fecha" type="date" data-b="et.fecha" value="${esc(d.fecha)}"></label>
@@ -397,10 +529,12 @@
       ${cuerpo}
       <button type="button" class="btn sec" data-act="addPasada">+ Añadir pasada</button></div>
       <label>Notas del entreno<textarea id="et-notas" data-b="et.notas" rows="2">${esc(d.notas)}</textarea></label>
+      ${muellesHTML('et', d.muelles)}
       ${wellnessHTML('et.wellness')}
       <button class="btn">Guardar entreno${d.pasadas.length ? ` (${nPasadas(d.pasadas)} pasadas)` : ''}</button></form>`;
   }
 
+  const muellesHTML = (k, v) => `<label class="muelles">Muelles rotos hoy<input id="${k}-muelles" type="number" inputmode="numeric" min="0" step="1" data-b="${k}.muelles" data-num value="${esc(v ?? 0)}"></label><p class="ayuda">Cada muelle roto resta ${-PUNTOS.muelle} puntos en la clasificación del mes.</p>`;
   function wellnessHTML(k) {
     const w = get(S.draft, k) || {};
     return `<section class="wellness"><div class="tit"><h3>Wellness</h3><small>Cómo te sientes hoy</small></div>
@@ -414,14 +548,12 @@
   const wellResumen = w => w ? WELL.filter(([c]) => w[c]).map(([c, , , , , corto]) => `<span class="pill${wellMal(c, +w[c]) ? ' alerta' : ''}">${corto} ${w[c]}</span>`).join(' ') : '';
   async function formDmt(yo) {
     const pases = (await L({ tipo: 'pases_dmt', gimnasta: yo }))[0]?.datos.actuales || {};
-    const d = S.draft.ed || (S.draft.ed = { fecha: hoy(), entradas: [], salidas: [], pases: [], notas: '' });
+    const d = S.draft.ed || (S.draft.ed = { fecha: hoy(), entradas: [], salidas: [], pases: [], notas: '', muelles: 0 });
     const filas = (k, t) => `<h3>${t}</h3>${d[k].map((x, i) => `<div class="fila elrep">${selEl(`ed.${k}.${i}.elemento`, x.elemento, 'dmt')}<input type="number" inputmode="numeric" min="0" placeholder="Rep." aria-label="Repeticiones" data-b="ed.${k}.${i}.reps" value="${esc(x.reps ?? '')}"><button type="button" class="icobtn" data-act="quitarFila" data-k="ed.${k}" data-i="${i}" aria-label="Quitar">${ico('x')}</button></div>`).join('')}
       <button type="button" class="mini" data-act="addFila" data-k="ed.${k}">+ Añadir ${t.toLowerCase().slice(0, -1)}</button>`;
     const pasesH = d.pases.map((x, i) => `<div class="pase"><div class="tit"><b>Pase ${i + 1}</b><span class="dd">D ${f1(EL.ddDmt(x.entrada) + EL.ddDmt(x.salida))}</span><button type="button" class="icobtn" data-act="quitarFila" data-k="ed.pases" data-i="${i}" aria-label="Quitar pase">${ico('x')}</button></div>
       <label>Entrada${selEl(`ed.pases.${i}.entrada`, x.entrada, 'dmt')}</label><label>Salida${selEl(`ed.pases.${i}.salida`, x.salida, 'dmt')}</label>
-      <fieldset><legend>Zona de aterrizaje</legend><div class="seg zonas">${Object.entries(ZONAS_DMT).map(([v, t]) => `<button type="button" data-act="setD" data-k="ed.pases.${i}.zona" data-v="${v}" class="z-${v} ${x.zona === v ? 'on' : ''}">${t}</button>`).join('')}</div></fieldset>
-      <div class="fila"><label>Pasos al aterrizar<input type="number" inputmode="numeric" min="0" data-b="ed.pases.${i}.pasos" value="${esc(x.pasos ?? 0)}"></label>
-      <label>Cambio de zona<select data-b="ed.pases.${i}.cambio">${Object.entries(CAMBIOS).map(([v, t]) => `<option value="${v}"${(x.cambio || '') === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label></div>
+      <h4>Aterrizaje</h4>${dianaHTML(`ed.pases.${i}.toques`, x.toques, true)}
       <h4>Vídeo</h4>${elegirVideo(`ed.pases.${i}._file`, x._file)}</div>`).join('');
     return `<form class="tarjeta dmt" data-f="entrenoDmt"><div class="tit"><h2>Nuevo entreno · DMT</h2></div>
       <label>Fecha<input id="ed-fecha" type="date" data-b="ed.fecha" value="${esc(d.fecha)}"></label>
@@ -429,6 +561,7 @@
       <h3>Pases completos</h3>${pasesH}
       <div class="fila">${['p1', 'p2'].map(n => pases[n] ? `<button type="button" class="mini" data-act="addPase" data-n="${n}">+ Pase ${n.slice(1)}</button>` : '').join('')}<button type="button" class="mini" data-act="addPase">+ Otro pase</button></div>
       <label>Notas<textarea id="ed-notas" data-b="ed.notas" rows="2">${esc(d.notas)}</textarea></label>
+      ${muellesHTML('ed', d.muelles)}
       ${wellnessHTML('ed.wellness')}
       <button class="btn">Guardar entreno</button></form>`;
   }
@@ -456,11 +589,13 @@
   // ---------- más ----------
   V.mas = async () => {
     const items = coach()
-      ? [['objetivosEquipo', 'Objetivos del equipo'], ['prep', 'Preparación física'], ['competiciones', 'Competiciones'], ['perfil', 'Mi perfil']]
-      : [['competiciones', 'Competiciones'], ['resultados', 'Mis resultados'], ['pendientes', 'Elementos por aprender'], ['lesiones', 'Lesiones y dolor'], ['prep', 'Preparación física'], ['perfil', 'Mi perfil']];
-    return `<ul class="lista grande">${items.map(([v, t]) => `<li><button class="fila-btn" data-act="ir" data-v="${v}"><b>${t}</b></button></li>`).join('')}</ul>
+      ? [['clasificacion', 'Clasificación del mes'], ['objetivosEquipo', 'Objetivos del equipo'], ['prep', 'Preparación física'], ['competiciones', 'Competiciones'], ['perfil', 'Mi perfil']]
+      : [['clasificacion', 'Clasificación del mes'], ['informe', 'Mi informe del mes'], ['competiciones', 'Competiciones'], ['resultados', 'Mis resultados'], ['pendientes', 'Elementos por aprender'], ['lesiones', 'Lesiones y dolor'], ['prep', 'Preparación física'], ['perfil', 'Mi perfil']];
+    const acc = { clasificacion: 'verClasif', informe: 'verInforme' };
+    const icM = { clasificacion: 'copa', informe: 'informe', competiciones: 'calendario', resultados: 'medalla', pendientes: 'estrella', lesiones: 'tirita', prep: 'pesa', perfil: 'perfil', objetivosEquipo: 'objetivos' };
+    return `<ul class="lista grande menu">${items.map(([v, t]) => `<li><button class="fila-btn" data-act="${acc[v] || 'ir'}" data-v="${v}"><span class="m-ico">${ico(icM[v] || 'sig')}</span><b>${t}</b><span class="m-sig">${ico('sig')}</span></button></li>`).join('')}</ul>
       <div class="col">${DB.modo === 'demo' ? '<button class="btn sec" data-act="cambiarUsuario">Cambiar de usuario (prueba)</button>' : '<button class="btn sec" data-act="salir">Cerrar sesión</button>'}</div>
-      <p class="pie">Versión 13 · ${DB.modo === 'demo' ? 'modo de prueba, datos solo en este dispositivo' : 'datos compartidos con el equipo'}</p>`;
+      <p class="pie">Versión 19 · ${DB.modo === 'demo' ? 'modo de prueba, datos solo en este dispositivo' : 'datos compartidos con el equipo'}</p>`;
   };
 
   // ---------- competiciones ----------
@@ -604,24 +739,137 @@
     return `<form class="tarjeta" data-f="perfil"><h2>Mis datos</h2>
       <div class="foto-fila">${avatar(p, 'grande')}<label>Foto de perfil${p.rol === 'gimnasta' ? ' (muy recomendable: así tu entrenador te reconoce)' : ''}<input id="pf-foto" type="file" accept="image/*"></label></div>
       <label>Nombre<input id="pf-nombre" name="nombre" value="${esc(p.nombre)}" required></label>
-      ${p.rol === 'gimnasta' ? `<label>Categoría<select id="pf-cat" name="categoria">${CATS.map(c => `<option${p.categoria === c ? ' selected' : ''}>${c}</option>`).join('')}</select></label>
+      ${p.rol === 'gimnasta' ? `<label>Soy<select id="pf-sexo" name="sexo"><option value="">Elige…</option>${Object.entries(SEXO).map(([v, t]) => `<option value="${v}"${p.datos?.sexo === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <p class="ayuda">Sirve para el bonus de triples: las chicas lo tienen a partir del 3.º triple y los chicos a partir del 6.º.</p>
+      <label>Categoría<select id="pf-cat" name="categoria">${CATS.map(c => `<option${p.categoria === c ? ' selected' : ''}>${c}</option>`).join('')}</select></label>
       <fieldset><legend>Disciplinas</legend>${Object.entries(DISC).map(([k, t]) => `<label class="check"><input type="checkbox" name="disc" value="${k}" ${(p.disciplinas || []).includes(k) ? 'checked' : ''}> ${t}</label>`).join('')}</fieldset>` : '<p>Rol: entrenador/a</p>'}
       <button class="btn">Guardar</button></form>
       ${p.rol === 'entrenador' ? `<form class="tarjeta" data-f="serGimnasta"><h3>¿Eres gimnasta?</h3><p class="ayuda">Vuelve a tu perfil de gimnasta con el código del club.</p>
         <label>Código del club<input id="pf-club" name="codigo" autocomplete="off" autocapitalize="off" required></label>
+        <label>Soy<select id="pf-gsexo" name="sexo" required><option value="">Elige…</option>${Object.entries(SEXO).map(([v, t]) => `<option value="${v}"${p.datos?.sexo === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
         <label>Categoría<select id="pf-gcat" name="categoria" required>${CATS.map(c => `<option${p.categoria === c ? ' selected' : ''}>${c}</option>`).join('')}</select></label>
         <fieldset><legend>Disciplinas</legend>${Object.entries(DISC).map(([k, t]) => `<label class="check"><input type="checkbox" name="disc" value="${k}" ${(p.disciplinas?.length ? p.disciplinas : ['tra']).includes(k) ? 'checked' : ''}> ${t}</label>`).join('')}</fieldset>
         <button class="btn sec">Volver a modo gimnasta</button></form>` : ''}
-      ${p.rol === 'gimnasta' ? `<form class="tarjeta" data-f="codigo"><h3>¿Eres entrenador/a?</h3><label>Código<input id="pf-cod" name="codigo" autocomplete="off" required></label><button class="btn sec">Activar modo entrenador</button></form>` : ''}`;
+      ${p.rol === 'gimnasta' ? `<form class="tarjeta" data-f="codigo"><details class="plegado"><summary>¿Eres entrenador/a?</summary><p class="ayuda">Solo para entrenadores del club, con su código.</p><label>Código<input id="pf-cod" name="codigo" autocomplete="off" required></label><button class="btn sec">Activar modo entrenador</button></details></form>` : ''}`;
+  };
+
+  // ================= CLASIFICACIÓN =================
+  async function tarjetaClasif() {
+    try {
+      const l = await clasificacion(mesDe()); const i = l.findIndex(x => x.p.id === S.perfil.id); if (i < 0) return '';
+      const top = l.filter(x => x.pts > 0).slice(0, 3);
+      const pod = `<div class="mini-podio">${[1, 0, 2].map(j => top[j] ? `<div class="mp p${j + 1}${top[j].p.id === S.perfil.id ? ' yo' : ''}">${avatar(top[j].p)}<b>${esc(top[j].p.nombre.split(' ')[0])}</b><span class="esc">${j + 1}</span></div>` : `<div class="mp p${j + 1} libre"><span class="avatar">?</span><b>Libre</b><span class="esc">${j + 1}</span></div>`).join('')}</div>`;
+      return `<button class="tarjeta clasif-mini con-podio" data-act="verClasif"><span class="cm-cab"><span><small>Clasificación de ${esc(mesTxt(mesDe()))}</small><b>Vas ${i + 1}º · ${l[i].pts} puntos</b></span><span class="ver">Ver ›</span></span>${pod}</button>`;
+    } catch (e) { return ''; }
+  }
+  V.clasificacion = async ({ mes = mesDe() }) => {
+    const l = await clasificacion(mes); const actual = mes === mesDe(); const pasado = mes < mesDe();
+    const conPts = l.filter(x => x.pts || x.c.completas || x.c.modificadas || x.c.objetivos || x.c.muelles);
+    const podio = conPts.slice(0, 3);
+    const det = c => [c.completas && `${c.completas} ${c.completas === 1 ? 'completo' : 'completos'}`, c.modificadas && `${c.modificadas} ${c.modificadas === 1 ? 'modificado' : 'modificados'}`, c.objetivos && `${c.objetivos} ${c.objetivos === 1 ? 'objetivo' : 'objetivos'}`, c.muelles && `${c.muelles} ${c.muelles === 1 ? 'muelle' : 'muelles'}`].filter(Boolean).join(' · ') || 'Sin puntos aún';
+    return `<div class="mes-nav"><button class="icobtn" data-act="verClasif" data-mes="${mesMas(mes, -1)}" aria-label="Mes anterior">‹</button><h2>${esc(mesTxt(mes))}</h2>${actual ? '<span></span>' : `<button class="icobtn" data-act="verClasif" data-mes="${mesMas(mes, 1)}" aria-label="Mes siguiente">›</button>`}</div>
+      ${pasado && podio[0] ? `<div class="tarjeta ganador">${avatar(podio[0].p, 'grande')}<div><small>Ganador/a de ${esc(mesTxt(mes))}</small><h2>🏆 ${esc(podio[0].p.nombre)}</h2><p>${podio[0].pts} puntos</p></div></div>` : ''}
+      ${actual ? `<p class="ayuda">La clasificación se cierra el ${esc(fmtF(finMes(mes)))}. Quien tenga más puntos ese día gana el mes.</p>` : ''}
+      ${podio.length ? `<div class="podio">${[1, 0, 2].map(i => podio[i] ? `<div class="pod p${i + 1}">${avatar(podio[i].p)}<b>${esc(podio[i].p.nombre.split(' ')[0])}</b><span class="esc">${i + 1}º</span><small>${podio[i].pts} pts</small></div>` : '<div></div>').join('')}</div>` : ''}
+      <ol class="clasif">${l.map((x, i) => `<li class="${x.p.id === S.perfil.id ? 'yo' : ''}"><span class="n">${i + 1}</span>${avatar(x.p)}<span class="nom"><b>${esc(x.p.nombre)}</b><small>${esc(det(x.c))}</small></span><span class="pts${x.pts < 0 ? ' neg' : ''}">${x.pts}</span></li>`).join('')}</ol>
+      <section class="tarjeta reglas"><h3>Cómo se ganan puntos</h3><ul>
+        <li><b>+${PUNTOS.completa}</b> ejercicio completo sin caída y sin modificar</li>
+        <li><b>+${PUNTOS.modificada}</b> ejercicio completo sin caída con algún elemento cambiado</li>
+        <li><b>+${PUNTOS.objetivo}</b> objetivo cumplido</li>
+        <li><b>${PUNTOS.muelle}</b> cada muelle roto</li></ul>
+        <p class="ayuda">Es solo para pasarlo bien. Faltar o estar lesionado/a no resta puntos.</p></section>`;
+  };
+
+  // ================= INFORME MENSUAL =================
+  // Gráfica de barras sencilla en SVG
+  function grafBarras(etqs, series, alto = 140) {
+    const W = 320, H = alto, pad = 22; const max = Math.max(1, ...series.flatMap(s => s.v));
+    const gw = (W - pad) / etqs.length; const bw = Math.min(26, (gw - 8) / series.length);
+    let g = `<svg class="graf" viewBox="0 0 ${W} ${H + 24}" role="img" aria-label="${esc(series.map(s => s.n + ': ' + s.v.join(', ')).join('; '))}">`;
+    [0, 0.5, 1].forEach(t => { const y = H - t * (H - 10); g += `<line x1="${pad}" x2="${W}" y1="${y}" y2="${y}" class="gl"/><text x="${pad - 4}" y="${y + 4}" class="ge">${Math.round(max * t)}</text>`; });
+    etqs.forEach((e, i) => {
+      series.forEach((s, j) => { const v = s.v[i] || 0; const h = v / max * (H - 10); const x = pad + i * gw + (gw - bw * series.length) / 2 + j * bw; g += `<rect x="${x}" y="${H - h}" width="${bw - 2}" height="${h}" rx="3" class="${s.c}"/>${v ? `<text x="${x + bw / 2 - 1}" y="${H - h - 3}" class="gv">${v}</text>` : ''}`; });
+      g += `<text x="${pad + i * gw + gw / 2}" y="${H + 16}" class="gx">${esc(e)}</text>`;
+    });
+    return g + `</svg><p class="leyenda">${series.map(s => `<span class="${s.c}">${esc(s.n)}</span>`).join('')}</p>`;
+  }
+  // Línea de evolución (fecha → valor)
+  function grafLinea(pts, cls, dec = 2) {
+    if (!pts.length) return vacio('Sin datos este mes.');
+    const W = 320, H = 130, pad = 30; const vs = pts.map(p => p.v); let lo = Math.min(...vs), hi = Math.max(...vs); if (hi - lo < 0.5) { lo -= 0.5; hi += 0.5; }
+    const X = i => pad + (pts.length === 1 ? (W - pad) / 2 : i * (W - pad - 10) / (pts.length - 1)); const Y = v => H - 8 - (v - lo) / (hi - lo) * (H - 24);
+    let g = `<svg class="graf" viewBox="0 0 ${W} ${H + 22}" role="img" aria-label="${esc(pts.map(p => fmtF(p.f) + ' ' + p.v.toFixed(dec)).join(', '))}">`;
+    [lo, (lo + hi) / 2, hi].forEach(v => { g += `<line x1="${pad}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/><text x="${pad - 4}" y="${Y(v) + 4}" class="ge">${v.toFixed(1)}</text>`; });
+    g += `<polyline points="${pts.map((p, i) => X(i) + ',' + Y(p.v)).join(' ')}" class="gline ${cls}"/>`;
+    pts.forEach((p, i) => { g += `<circle cx="${X(i)}" cy="${Y(p.v)}" r="4" class="gp ${cls}"/>`; });
+    g += `<text x="${X(0)}" y="${H + 16}" class="gx">${esc(p0(pts[0].f))}</text>${pts.length > 1 ? `<text x="${X(pts.length - 1)}" y="${H + 16}" class="gx">${esc(p0(pts[pts.length - 1].f))}</text>` : ''}`;
+    return g + '</svg>';
+  }
+  const p0 = f => { const d = aFecha(f); return `${d.getDate()}/${d.getMonth() + 1}`; };
+  // Mapa de caídas en la cama (todas las marcas del mes)
+  function mapaCama(marcas) {
+    const n = marcas.length; const z = { 0: 0, 0.1: 0, 0.3: 0, 0.5: 0 }; marcas.forEach(p => z[dedHD(p)]++);
+    return `<div class="dibujo"><svg class="cama" viewBox="0 0 214 428" role="img" aria-label="Mapa de caídas: ${n} marcas">${camaFondo}${marcas.map(p => `<circle cx="${p.x}" cy="${p.y}" r="9" class="calor"/>`).join('')}</svg>
+      <div class="dib-info"><p><b>${n}</b> saltos marcados</p>${n ? Object.entries(z).map(([k, v]) => `<p>Zona ${k === '0' ? '0,0' : String(k).replace('.', ',')}: <b>${Math.round(v / n * 100)}%</b></p>`).join('') : ''}</div></div>`;
+  }
+  V.informe = async ({ id, mes = mesDe() }) => {
+    const g = (await P()).find(p => p.id === id); if (!g) return vacio('No encontrado.');
+    const ini = mes + '-01', fin = finMes(mes); const en = f => f && f >= ini && f <= fin;
+    const [ents, objs, aus, les, asis, cla] = await Promise.all([L({ tipo: ['entreno_tra', 'entreno_dmt'], gimnasta: id }), L({ tipo: 'objetivo' }), L({ tipo: 'ausencia', gimnasta: id }), L({ tipo: 'lesion', gimnasta: id }), coach() ? L({ tipo: 'asistencia' }) : Promise.resolve([]), clasificacion(mes).catch(() => [])]);
+    const e = ents.filter(r => en(r.datos.fecha)).sort((a, b) => a.datos.fecha.localeCompare(b.datos.fecha));
+    const tra = e.filter(r => r.tipo === 'entreno_tra'); const dmt = e.filter(r => r.tipo === 'entreno_dmt');
+    const pas = tra.flatMap(r => pasadasDe(r).map(x => ({ ...x, f: r.datos.fecha })));
+    const comp = pas.filter(x => x.tipo === 'completa'); const compOk = comp.filter(x => !x.caida);
+    const pases = dmt.flatMap(r => (r.datos.pases || []).map(x => ({ ...x, f: r.datos.fecha })));
+    const notas = [...pas, ...pases].filter(x => x.puntuacion).map(x => ({ f: x.f, v: +x.puntuacion.total })).sort((a, b) => a.f.localeCompare(b.f));
+    const tofs = comp.filter(x => +x.tof).map(x => ({ f: x.f, v: +x.tof }));
+    const hs = comp.map(x => x.puntuacion?.H).filter(v => v != null && v !== '').map(Number);
+    const marcas = comp.flatMap(x => x.puntuacion?.hdm || x.hd || []);
+    const hechos = g.datos?.hechosEn || {};
+    const objHechos = objs.filter(o => (o.autor === id && o.datos.hecho && en(o.datos.hechoEn || (o.actualizado || o.creado || '').slice(0, 10))) || (o.autor !== id && en(hechos[o.id])));
+    // Semanas del mes (1-7, 8-14...)
+    const sem = f => Math.min(4, Math.floor((+f.slice(8, 10) - 1) / 7)); const semanas = ['1-7', '8-14', '15-21', '22-28', '29-' + fin.slice(8)];
+    const porSem = (l, fecha) => semanas.map((_, i) => l.filter(x => sem(fecha(x)) === i).length);
+    const objFecha = o => o.autor === id ? (o.datos.hechoEn || (o.actualizado || o.creado || '').slice(0, 10)) : hechos[o.id];
+    const w = e.map(r => r.datos.wellness).filter(Boolean); const media = k => { const l = w.map(x => +x[k]).filter(Boolean); return l.length ? (l.reduce((a, b) => a + b, 0) / l.length).toFixed(1) : '—'; };
+    const ausM = aus.filter(a => en(a.datos.fecha) || en(a.datos.fechaFin)); const lesM = les.filter(l => en(l.datos.fecha));
+    const asisM = asis.filter(r => en(r.datos.fecha) && ((r.datos.presentes || []).includes(id) || (r.datos.ausentes || []).includes(id)));
+    const faltas = asisM.filter(r => (r.datos.ausentes || []).includes(id)).length; const tardes = asisM.filter(r => r.datos.tarde && r.datos.tarde[id] != null);
+    const pos = cla.findIndex(x => x.p.id === id); const muelles = e.reduce((a, r) => a + (+r.datos.muelles || 0), 0);
+    const med = l => l.length ? l.reduce((a, b) => a + b, 0) / l.length : null;
+    const notaMed = med(notas.map(n => n.v)), tofMed = med(tofs.map(t => t.v)), hMed = med(hs);
+    const frase = [`${e.length} ${e.length === 1 ? 'entreno apuntado' : 'entrenos apuntados'}`, comp.length ? `${comp.length} ejercicios completos (${compOk.length} sin caída, ${comp.length ? Math.round(compOk.length / comp.length * 100) : 0}%)` : null, pases.length ? `${pases.length} pases completos de DMT` : null, `${objHechos.length} objetivos cumplidos`].filter(Boolean).join(', ') + '.';
+    return `<div class="informe">
+      <div class="inf-cab"><span class="logo" aria-hidden="true"></span><div><small>Informe mensual · CGAV</small><h2>${esc(g.nombre)}</h2><p>${esc(mesTxt(mes))} · ${esc(g.categoria || '')} ${tags(g.disciplinas)}</p></div></div>
+      <div class="mes-nav no-print"><button class="icobtn" data-act="verInforme" data-id="${id}" data-mes="${mesMas(mes, -1)}" aria-label="Mes anterior">‹</button><span>${esc(mesTxt(mes))}</span>${mes < mesDe() ? `<button class="icobtn" data-act="verInforme" data-id="${id}" data-mes="${mesMas(mes, 1)}" aria-label="Mes siguiente">›</button>` : '<span></span>'}</div>
+      <button class="btn no-print" data-act="imprimir">Descargar PDF</button>
+      <p class="ayuda no-print">En la ventana que se abre, elige «Guardar como PDF».</p>
+      <section class="tarjeta"><h3>Cómo está rindiendo</h3><p>${esc(frase)}</p>
+        <div class="kpis">
+          <div><b>${e.length}</b><small>entrenos</small></div><div><b>${comp.length}</b><small>completos</small></div>
+          <div><b>${notaMed != null ? f2(notaMed) : '—'}</b><small>nota media</small></div><div><b>${tofMed != null ? f2(tofMed) : '—'}</b><small>ToF medio (s)</small></div>
+          <div><b>${hMed != null ? f1(hMed) : '—'}</b><small>H medio</small></div><div><b>${pos >= 0 ? (pos + 1) + 'º' : '—'}</b><small>clasificación${pos >= 0 ? ' · ' + cla[pos].pts + ' pts' : ''}</small></div>
+        </div></section>
+      <section class="tarjeta"><h3>Entrenos y objetivos por semana</h3>${grafBarras(semanas, [{ n: 'Entrenos', v: porSem(e, r => r.datos.fecha), c: 's1' }, { n: 'Objetivos cumplidos', v: porSem(objHechos, objFecha), c: 's2' }])}</section>
+      <section class="tarjeta"><h3>Puntuaciones</h3>${grafLinea(notas, 's1')}${notas.length ? `<p class="ayuda">${notas.length} ${notas.length === 1 ? 'nota' : 'notas'} · mejor ${f2(Math.max(...notas.map(n => n.v)))}</p>` : ''}</section>
+      ${(g.disciplinas || []).includes('tra') ? `<section class="tarjeta"><h3>Altura: tiempo de vuelo</h3>${grafLinea(tofs, 's2')}${tofMed != null ? `<p class="ayuda">ToF medio ${f2(tofMed)} s · máximo ${f2(Math.max(...tofs.map(t => t.v)))} s</p>` : ''}</section>
+      <section class="tarjeta"><h3>Dónde suele caer (HD)</h3>${marcas.length ? mapaCama(marcas) : vacio('Este mes no se ha marcado ningún salto en el dibujo de la cama.')}</section>` : ''}
+      <section class="tarjeta"><h3>Asistencia y ausencias</h3>
+        ${coach() ? `<p>${asisM.length} entrenos con lista · <b>${faltas}</b> ${faltas === 1 ? 'falta' : 'faltas'} · <b>${tardes.length}</b> ${tardes.length === 1 ? 'vez tarde' : 'veces tarde'}${tardes.length ? ` (${tardes.reduce((a, r) => a + (+r.datos.tarde[id] || 0), 0)} min)` : ''}</p>` : ''}
+        ${ausM.length ? `<ul class="lista">${ausM.map(a => `<li><span>${esc(fmtF(a.datos.fecha))}</span><b>${esc(MOTIVOS[a.datos.motivo] || 'Ausencia')}</b></li>`).join('')}</ul>` : '<p>No ha avisado de ninguna ausencia.</p>'}</section>
+      <section class="tarjeta"><h3>Cómo se ha sentido</h3><div class="kpis"><div><b>${media('cansancio')}</b><small>cansancio</small></div><div><b>${media('estres')}</b><small>estrés</small></div><div><b>${media('sueno')}</b><small>sueño</small></div><div><b>${media('dolor')}</b><small>dolor</small></div><div><b>${media('animo')}</b><small>ánimo</small></div><div><b>${muelles}</b><small>muelles rotos</small></div></div>
+        ${lesM.length ? `<p>Lesiones o dolor: ${lesM.map(l => esc(l.datos.zona) + ' ' + l.datos.intensidad + '/10').join(', ')}</p>` : ''}</section>
+      <p class="pie">Generado el ${esc(fmtF(hoy()))} con la app de entrenos del CGAV.</p></div>`;
   };
 
   // ================= VISTAS DEL ENTRENADOR =================
   V.equipo = async () => {
     const [gs, les, ents] = await Promise.all([gimnastas(), L({ tipo: 'lesion' }), L({ tipo: ['entreno_tra', 'entreno_dmt'] })]);
     if (!gs.length) return vacio('Aún no hay gimnastas. Comparte el enlace de la app con el equipo.');
-    return `<div class="equipo">${gs.map(g => {
+    return `${gs.length > 8 ? `<label class="buscar"><span class="sr">Buscar gimnasta</span><input type="search" data-filtro=".equipo .gim" placeholder="Buscar por nombre" autocomplete="off"></label>` : ''}
+      <div class="equipo">${gs.map(g => {
       const lesA = les.some(x => x.gimnasta === g.id && x.datos.activa); const pend = ents.some(e => e.gimnasta === g.id && porPuntuar(e));
-      return `<button class="gim" data-act="verGimnasta" data-id="${g.id}">${avatar(g, 'grande')}<b>${esc(g.nombre)}</b><span>${tags(g.disciplinas)}</span>
+      return `<button class="gim" data-act="verGimnasta" data-id="${g.id}" data-nombre="${esc(sinTilde(g.nombre))}">${avatar(g, 'grande')}<b>${esc(g.nombre)}</b>${g.categoria ? `<small class="gcat">${esc(g.categoria)}</small>` : ''}<span>${tags(g.disciplinas)}</span>
         <span class="marcas">${pend ? '<span class="pill alerta">Vídeo</span>' : ''}${lesA ? '<span class="pill alerta">Lesión</span>' : ''}</span></button>`;
     }).join('')}</div>`;
   };
@@ -633,7 +881,7 @@
     if (tab === 'resumen') {
       const [rut, pas, pen] = await Promise.all([L({ tipo: 'rutina', gimnasta: id }), L({ tipo: 'pases_dmt', gimnasta: id }), L({ tipo: 'pendiente', gimnasta: id })]);
       if ((g.disciplinas || []).includes('tra')) {
-        const ver = (els, t) => { const dd = EL.ddRutina(els); return `<section class="tarjeta tra"><div class="tit"><h3>${t} <span class="tag tra">TRA</span></h3><span class="dd">D ${f1(dd.total)}</span></div>${els.length ? `<ol class="rut ver">${els.map((e, i) => `<li><span class="n">${i + 1}</span><span>${esc(EL.txt(e))}</span><span class="v">${e ? f1(dd.det[i]) : ''}</span></li>`).join('')}</ol>` : vacio('No lo ha apuntado.')}</section>`; };
+        const ver = (els, t) => { const dd = EL.ddRutina(els, null, umbralTriples(g)); return `<section class="tarjeta tra"><div class="tit"><h3>${t} <span class="tag tra">TRA</span></h3><span class="dd">D ${f1(dd.total)}</span></div>${els.length ? `<ol class="rut ver">${els.map((e, i) => `<li><span class="n">${i + 1}</span><span>${esc(EL.txt(e))}</span><span class="v">${e ? f1(dd.det[i]) : ''}</span></li>`).join('')}</ol>` : vacio('No lo ha apuntado.')}</section>`; };
         body += ver(rut[0]?.datos.elementos || [], conObligatorio(g) ? 'Ejercicio libre' : 'Rutina de trampolín');
         if (conObligatorio(g)) body += ver(rut[0]?.datos.obligatorio || [], 'Ejercicio obligatorio');
       }
@@ -667,7 +915,7 @@
       body = `<form class="tarjeta" data-f="observacion" data-g="${id}"><h3>Nueva observación</h3><textarea id="obs-txt" name="texto" rows="3" required></textarea><button class="btn">Guardar</button></form>
         ${notas.length ? `<ul class="lista">${notas.map(n => `<li class="nota"><small>${esc(fmtF(n.creado.slice(0, 10)))}</small><p>${esc(n.datos.texto)}</p><button class="mini" data-act="borrar" data-id="${n.id}">Borrar</button></li>`).join('')}</ul>` : vacio('Sin observaciones.')}`;
     }
-    return `<div class="perfil-cab">${avatar(g, 'grande')}<div><h2>${esc(g.nombre)}</h2><p>${esc(g.categoria || '')} · ${tags(g.disciplinas)}</p></div></div>
+    return `<div class="perfil-cab">${avatar(g, 'grande')}<div><h2>${esc(g.nombre)}</h2><p>${esc(g.categoria || '')} · ${tags(g.disciplinas)}</p><button class="mini" data-act="verInforme" data-id="${id}">Informe del mes (PDF)</button></div></div>
       <div class="chips scroll">${tabs.map(([k, t]) => `<button class="chip ${tab === k ? 'on' : ''}" data-act="setP" data-k="tab" data-v="${k}">${t}</button>`).join('')}</div>${body}`;
   };
 
@@ -677,16 +925,22 @@
     const rec = regs.find(r => r.datos.fecha === fecha);
     const avisoDe = id => avisAus.find(a => a.gimnasta === id && ausenteEl(a, fecha));
     const aus = S.draft.aus || (S.draft.aus = rec ? (rec.datos.ausentes || []).slice() : gs.filter(g => avisoDe(g.id)).map(g => g.id));
+    const tar = S.draft.tar || (S.draft.tar = { ...(rec?.datos.tarde || {}) });
+    const tardes = gs.map(g => { const l = regs.filter(r => r.datos.tarde && r.datos.tarde[g.id] != null); return { g, n: l.length, min: l.reduce((a, r) => a + (+r.datos.tarde[g.id] || 0), 0) }; }).filter(t => t.n).sort((a, b) => b.min - a.min || b.n - a.n);
+    const maxT = Math.max(1, ...tardes.map(t => t.min));
     const stats = gs.map(g => { const ses = regs.filter(r => (r.datos.presentes || []).includes(g.id) || (r.datos.ausentes || []).includes(g.id)); const f = ses.filter(r => r.datos.ausentes.includes(g.id)).length; return { g, f, t: ses.length }; })
       .sort((a, b) => b.f - a.f || (b.t ? b.f / b.t : 0) - (a.t ? a.f / a.t : 0));
     const max = Math.max(1, ...stats.map(s => s.f));
     return `<section class="tarjeta"><div class="tit"><h2>Pasar lista</h2></div>
       <label>Día<input id="as-fecha" type="date" value="${esc(fecha)}" data-act-change="fechaAsis"></label>
-      ${gs.length ? `<ul class="lista asis">${gs.map(g => { const falta = aus.includes(g.id); return `<li><span><b>${esc(g.nombre)}</b><small>${esc(g.categoria || '')}${avisoDe(g.id) ? ` · <span class="avisa">avisó: ${esc(MOTIVOS[avisoDe(g.id).datos.motivo] || 'no viene')}${avisoDe(g.id).datos.texto ? ' (' + esc(avisoDe(g.id).datos.texto) + ')' : ''}</span>` : ''}</small></span><button class="pill grande ${falta ? 'alerta' : 'ok'}" data-act="toggleAus" data-id="${g.id}" aria-pressed="${falta}">${falta ? 'Falta' : 'Presente'}</button></li>`; }).join('')}</ul>
+      ${gs.length ? `<ul class="lista asis">${gs.map(g => { const falta = aus.includes(g.id); return `<li><span><b>${esc(g.nombre)}</b><small>${esc(g.categoria || '')}${avisoDe(g.id) ? ` · <span class="avisa">avisó: ${esc(MOTIVOS[avisoDe(g.id).datos.motivo] || 'no viene')}${avisoDe(g.id).datos.texto ? ' (' + esc(avisoDe(g.id).datos.texto) + ')' : ''}</span>` : ''}</small></span><span class="asis-der">${!falta && tar[g.id] != null ? `<label class="min">min<input type="number" inputmode="numeric" min="0" aria-label="Minutos tarde de ${esc(g.nombre)}" data-b="tar.${g.id}" data-num value="${esc(tar[g.id])}"></label>` : ''}<button class="pill grande ${falta ? 'alerta' : tar[g.id] != null ? 'tarde' : 'ok'}" data-act="toggleAus" data-id="${g.id}">${falta ? 'Falta' : tar[g.id] != null ? 'Tarde' : 'Presente'}</button></span></li>`; }).join('')}</ul>
+      <p class="ayuda">Toca para cambiar: Presente → Tarde → Falta. Si llega tarde, pon cuántos minutos.</p>
       <button class="btn" data-act="guardarAsis" data-id="${rec?.id || ''}">${rec ? 'Actualizar lista' : 'Guardar lista'}</button>` : vacio('Aún no hay gimnastas.')}</section>
       <section><div class="tit"><h3>Quién falta más</h3><small>${regs.length} entrenos registrados</small></div>
       ${stats.length && regs.length ? `<ul class="barras">${stats.map(s => `<li><span>${esc(s.g.nombre)}</span><div class="barra"><i style="width:${(s.f / max) * 100}%"></i></div><b>${s.f}</b><small>${s.t ? Math.round(s.f / s.t * 100) : 0}%</small></li>`).join('')}</ul>` : vacio('Cuando pases lista verás aquí las faltas.')}</section>
-      ${regs.length ? `<section><h3>Días registrados</h3><div class="chips">${regs.slice().sort((a, b) => b.datos.fecha.localeCompare(a.datos.fecha)).slice(0, 20).map(r => `<button class="chip ${r.datos.fecha === fecha ? 'on' : ''}" data-act="setP" data-k="fecha" data-v="${r.datos.fecha}">${esc(fmtF(r.datos.fecha))} · ${r.datos.ausentes.length} faltas</button>`).join('')}</div></section>` : ''}`;
+      <section><div class="tit"><h3>Quién llega tarde</h3><small>minutos en total</small></div>
+      ${tardes.length ? `<ul class="barras tarde">${tardes.map(t => `<li><span>${esc(t.g.nombre)}</span><div class="barra"><i style="width:${(t.min / maxT) * 100}%"></i></div><b>${t.min}′</b><small>${t.n} ${t.n === 1 ? 'vez' : 'veces'}</small></li>`).join('')}</ul>` : vacio('Nadie ha llegado tarde todavía.')}</section>
+      ${regs.length ? `<section><h3>Días registrados</h3><div class="chips">${regs.slice().sort((a, b) => b.datos.fecha.localeCompare(a.datos.fecha)).slice(0, 20).map(r => `<button class="chip ${r.datos.fecha === fecha ? 'on' : ''}" data-act="setP" data-k="fecha" data-v="${r.datos.fecha}">${esc(fmtF(r.datos.fecha))} · ${r.datos.ausentes.length} ${r.datos.ausentes.length === 1 ? 'falta' : 'faltas'}</button>`).join('')}</div></section>` : ''}`;
   };
 
   const formAviso = (a = null) => { const d = a?.datos || {}; return `<form data-f="aviso"${a ? ` data-id="${a.id}"` : ''}>${a ? '<h2>Editar aviso</h2>' : ''}
@@ -721,9 +975,9 @@
     for (const k of Object.keys(S.cache)) { if (k === '_p') continue; try { const r = (await S.cache[k]).find(x => x.id === id); if (r) return r; } catch { } }
     return (await L({ tipo: ['entreno_tra', 'entreno_dmt'] })).find(x => x.id === id);
   }
-  function calcPunt(d, pu) {
+  function calcPunt(d, pu, umb = 5) {
     const n = d.caida ? Math.max(0, +d.elementoCaida - 1) : 10;
-    const D = EL.ddRutina(d.elementos || [], n).total;
+    const D = EL.ddRutina(d.elementos || [], n, umb).total;
     const ded = (pu.ded || []).slice(0, n).reduce((a, x) => a + (+x || 0), 0);
     const falt = 10 - n;
     const E = Math.max(0, 20 - 2 * (ded + (+pu.aterr || 0)) - falt * 1.0);
@@ -739,10 +993,12 @@
     const D = Math.round((EL.ddDmt(x.entrada) + EL.ddDmt(x.salida)) * 10) / 10;
     const ded = (+pu.ded?.[0] || 0) + (+pu.ded?.[1] || 0);
     const E = Math.max(0, Math.round((20 - 2 * (ded + (+pu.aterr || 0))) * 100) / 100);
-    return { D, E, total: Math.round((D + E) * 100) / 100 };
+    // Penalización por zona de aterrizaje (§18.8): se resta del total
+    const a = calcAterr(pu.toques); const P = a ? a.P : +pu.P || 0;
+    return { D, E, P, total: Math.max(0, Math.round((D + E - P) * 100) / 100) };
   }
   async function modalEntreno(id) {
-    const r = await buscarRegistro(id); if (!r) return vacio('No encontrado.');
+    const r = await buscarRegistro(id); if (!r) return vacio('No encontrado.'); const umb = umbralTriples((await P()).find(p => p.id === r.gimnasta));
     const d = r.datos; const nom = await nombreDe(r.gimnasta);
     let h = `<div class="tit"><h2>${esc(nom)} · ${esc(fmtF(d.fecha))}</h2><button class="icobtn" data-act="cerrar" aria-label="Cerrar">${ico('x')}</button></div><p>${esc(resumenEntreno(r))}</p>`;
     if (r.tipo === 'entreno_tra') {
@@ -750,23 +1006,27 @@
       for (const [i, x] of pas.entries()) {
         h += `<div class="pasada"><div class="tit"><b>${i + 1}. ${esc(resumenPasada(x))}</b>${x.puntuacion ? `<span class="pill ok">${f2(x.puntuacion.total)}</span>` : x.video ? '<span class="pill alerta">Vídeo</span>' : ''}</div>`;
         if (x.tipo === 'otro') {
-          if (x.modo !== 'esqueleto') { const dd = EL.ddRutina(x.saltos || []); h += `<ol class="rut ver">${(x.saltos || []).map((e, j) => `<li><span class="n">${j + 1}</span><span>${esc(EL.txt(e))}</span><span class="v">${f1(dd.det[j])}</span></li>`).join('')}</ol><p class="ayuda">D ${f1(dd.total)}</p>`; }
+          if (x.modo === 'esqueleto' && x.elementos?.length) h += listaEsq(x.elementos);
+          if (x.modo !== 'esqueleto') { const dd = EL.ddRutina(x.saltos || [], null, umb); h += `<ol class="rut ver">${(x.saltos || []).map((e, j) => `<li><span class="n">${j + 1}</span><span>${esc(EL.txt(e))}</span><span class="v">${f1(dd.det[j])}</span></li>`).join('')}</ol><p class="ayuda">D ${f1(dd.total)}</p>`; }
         } else if (x.tipo === 'partes') {
           h += `<ol class="rut ver">${(x.elementos || []).slice(x.desde - 1, x.hasta).map((e, j) => `<li><span class="n">${+x.desde + j}</span><span>${esc(EL.txt(e))}</span></li>`).join('')}</ol>`;
         } else if (S.draft.pi !== i) {
-          const c = calcPunt(x, x.puntuacion || {});
+          const c = calcPunt(x, x.puntuacion || {}, umb);
           h += `<p class="ayuda">D ${f1(c.D)}${x.puntuacion ? ` · E ${f2(x.puntuacion.E)} · T ${f2(x.puntuacion.T)}${x.puntuacion.H != null && x.puntuacion.H !== '' ? ' · H ' + f2(x.puntuacion.H) : ''}` : ''}${x.videoBorrado ? ' · vídeo ya borrado' : ''}</p>
             <button class="mini" data-act="abrirPasada" data-i="${i}">${coach() && !x.puntuacion ? (x.video ? 'Ver vídeo y puntuar' : 'Puntuar') : 'Ver detalle'}</button>`;
         } else {
-          const pu = S.draft.pu || (S.draft.pu = JSON.parse(JSON.stringify(x.puntuacion || { ded: Array(10).fill(0), aterr: 0, H: '' })));
-          const c = calcPunt(x, pu); const puede = coach() && !x.puntuacion;
-          const dd = EL.ddRutina(x.elementos || [], c.n);
+          const pu = S.draft.pu || (S.draft.pu = JSON.parse(JSON.stringify(x.puntuacion || { ded: Array(10).fill(0), aterr: 0, H: x.hd?.length ? calcHD(x.hd, x.caida ? Math.max(0, +x.elementoCaida - 1) : 10).H : '', hdm: x.hd || [] })));
+          S.draft.puMax = x.caida ? Math.max(0, +x.elementoCaida - 1) : 10;
+          const c = calcPunt(x, pu, umb); const puede = coach() && !x.puntuacion;
+          const dd = EL.ddRutina(x.elementos || [], c.n, umb);
           if (x.video) h += await videoHTML(r, i, x);
           h += `<ol class="rut ver punt">${(x.elementos || []).map((e, j) => `<li class="${j >= c.n ? 'tachado' : ''}"><span class="n">${j + 1}</span><span>${esc(EL.txt(e))}<small> D ${f1(dd.det[j])}</small></span>
             ${j < c.n && (puede || x.puntuacion) ? (puede ? `<select aria-label="Deducción elemento ${j + 1}" data-b="pu.ded.${j}" data-r data-num>${DED.map(v => `<option value="${v}"${+pu.ded[j] === v ? ' selected' : ''}>-${v.toFixed(1)}</option>`).join('')}</select>` : `<span class="v">-${(+pu.ded[j] || 0).toFixed(1)}</span>`) : ''}</li>`).join('')}</ol>`;
           if (!x.video && x.videoBorrado) h += `<p class="ayuda">El vídeo se borró después de puntuarlo.</p>`;
           if (puede) h += `<div class="fila"><label>Aterrizaje<select data-b="pu.aterr" data-r data-num>${DED_ATERR.map(v => `<option value="${v}"${+pu.aterr === v ? ' selected' : ''}>-${v.toFixed(1)}</option>`).join('')}</select></label>
-            <label>H (desplazamiento, opcional)<input type="number" step="0.1" min="0" max="10" data-b="pu.H" value="${esc(pu.H ?? '')}" data-r-blur></label></div>`;
+            <label>H (desplazamiento, opcional)<input type="number" step="0.1" min="0" max="10" data-b="pu.H" value="${esc(pu.H ?? '')}" data-r-blur></label></div>
+            ${desplegable('hdCoach', 'Calcular el H con el dibujo de la cama', `${x.hd?.length ? '<p class="ayuda">Marcas puestas por el gimnasta. Puedes cambiarlas.</p>' : ''}${camaHTML('pu.hdm', pu.hdm, true, S.draft.puMax || 10)}`, !!(pu.hdm || []).length)}`;
+          else if (pu.hdm?.length) h += camaHTML('', pu.hdm, false);
           if (puede || x.puntuacion) h += `<div class="nota-total"><span>D <b>${f1(c.D)}</b></span><span>E <b>${f2(c.E)}</b></span><span>T <b>${f2(c.T)}</b></span>${c.H != null ? `<span>H <b>${f2(c.H)}</b></span>` : ''}<span class="tot">Total <b>${f2(c.total)}</b></span></div>
             ${c.H == null ? '<p class="ayuda">Sin H: el total no incluye el desplazamiento.</p>' : ''}${c.n < 10 ? '<p class="ayuda">Cada elemento no realizado resta 1,0 en E.</p>' : ''}`;
           if (puede) h += `<button class="btn" data-act="guardarPunt" data-id="${r.id}" data-i="${i}">Guardar puntuación${x.video ? ' y borrar vídeo' : ''}</button>`;
@@ -780,22 +1040,25 @@
       if (d.pases?.length) {
         h += `<h3>Pases completos</h3>`;
         for (const [i, x] of d.pases.entries()) {
-          const info = `${x.pasos || 0} pasos${x.cambio ? ' · ' + esc(CAMBIOS[x.cambio]) : ''}${x.zona ? ` · <span class="pill z-${esc(x.zona)}">${esc(ZONAS_DMT[x.zona])}</span>` : ''}`;
+          const at = calcAterr(x.toques);
+          const info = at ? `<span class="pill z-${esc(at.zonas[0])}">${esc(aterrTexto(at))}</span>` : `${x.pasos || 0} pasos${x.cambio ? ' · ' + esc(CAMBIOS[x.cambio]) : ''}${x.zona ? ` · <span class="pill z-${esc(x.zona)}">${esc(ZONAS_DMT[x.zona])}</span>` : ''}`;
           h += `<div class="pasada"><div class="tit"><b>${i + 1}. ${esc(EL.txt(x.entrada))} + ${esc(EL.txt(x.salida))}</b>${x.puntuacion ? `<span class="pill ok">${f2(x.puntuacion.total)}</span>` : x.video ? '<span class="pill alerta">Vídeo</span>' : ''}</div>`;
           if (S.draft.pi !== i) {
             const D = EL.ddDmt(x.entrada) + EL.ddDmt(x.salida);
             h += `<p class="ayuda">D ${f1(D)}${x.puntuacion ? ` · E ${f2(x.puntuacion.E)}` : ''} · ${info}${x.videoBorrado ? ' · vídeo ya borrado' : ''}</p>
               ${coach() || x.puntuacion ? `<button class="mini" data-act="abrirPasada" data-i="${i}">${coach() && !x.puntuacion ? (x.video ? 'Ver vídeo y puntuar' : 'Puntuar') : 'Ver detalle'}</button>` : ''}`;
           } else {
-            const pu = S.draft.pu || (S.draft.pu = JSON.parse(JSON.stringify(x.puntuacion || { ded: [0, 0], aterr: 0 })));
+            const pu = S.draft.pu || (S.draft.pu = JSON.parse(JSON.stringify(x.puntuacion || { ded: [0, 0], aterr: calcAterr(x.toques)?.aterr || 0, toques: x.toques || [] })));
             const c = calcPuntDmt(x, pu); const puede = coach() && !x.puntuacion;
             h += `<p class="ayuda">Apuntado por el gimnasta: ${info}</p>`;
+            if (puede) h += `<p class="ayuda">${x.toques?.length ? 'Marcas del gimnasta: puedes corregirlas viendo el vídeo.' : 'Marca el aterrizaje en la colchoneta.'}</p>${dianaHTML('pu.toques', pu.toques, true)}`;
+            else if ((pu.toques || []).length) h += dianaHTML('', pu.toques, false);
             if (x.video) h += await videoHTML(r, i, x);
             h += `<ol class="rut ver punt">${[['Entrada', x.entrada], ['Salida', x.salida]].map(([t, e], j) => `<li><span class="n">${j + 1}</span><span>${t}: ${esc(EL.txt(e))}<small> D ${f1(EL.ddDmt(e))}</small></span>
               ${puede ? `<select aria-label="Deducción ${t.toLowerCase()}" data-b="pu.ded.${j}" data-r data-num>${DED.map(v => `<option value="${v}"${+pu.ded[j] === v ? ' selected' : ''}>-${v.toFixed(1)}</option>`).join('')}</select>` : `<span class="v">-${(+pu.ded[j] || 0).toFixed(1)}</span>`}</li>`).join('')}</ol>`;
-            if (puede) h += `<label>Aterrizaje<select data-b="pu.aterr" data-r data-num>${DED_ATERR.map(v => `<option value="${v}"${+pu.aterr === v ? ' selected' : ''}>-${v.toFixed(1)}</option>`).join('')}</select></label>`;
+            if (puede) h += `<label>Estabilidad al aterrizar (pasos, manos…)<select data-b="pu.aterr" data-r data-num>${DED_ATERR.map(v => `<option value="${v}"${+pu.aterr === v ? ' selected' : ''}>-${v.toFixed(1)}</option>`).join('')}</select></label>`;
             else h += `<p class="ayuda">Aterrizaje -${(+pu.aterr || 0).toFixed(1)}</p>`;
-            h += `<div class="nota-total"><span>D <b>${f1(c.D)}</b></span><span>E <b>${f2(c.E)}</b></span><span class="tot">Total <b>${f2(c.total)}</b></span></div>`;
+            h += `<div class="nota-total"><span>D <b>${f1(c.D)}</b></span><span>E <b>${f2(c.E)}</b></span>${c.P ? `<span>Pen. <b>−${f1(c.P)}</b></span>` : ''}<span class="tot">Total <b>${f2(c.total)}</b></span></div>`;
             if (!x.video && x.videoBorrado) h += `<p class="ayuda">El vídeo se borró después de puntuarlo.</p>`;
             if (puede) h += `<button class="btn" data-act="guardarPunt" data-id="${r.id}" data-i="${i}">Guardar puntuación${x.video ? ' y borrar vídeo' : ''}</button>`;
             h += `<button class="mini" data-act="abrirPasada" data-i="">Cerrar pase</button>`;
@@ -882,7 +1145,7 @@
     const e = S.draft.et; const rec = (await L({ tipo: 'rutina', gimnasta: S.perfil.id }))[0]?.datos || {};
     const rutina = d.v === 'obligatorio' ? 'obligatorio' : 'libre';
     if (d.v === 'otro') { e.nueva = { ...(e.nueva || { desde: 1, hasta: 10 }), tipo: 'otro', modo: e.nueva?.modo || 'saltos', esq: 'atras', veces: 1, caida: false, saltos: [null] }; return render(); }
-    e.nueva = { ...(e.nueva || { desde: 1, hasta: 10 }), tipo: d.v === 'partes' ? 'partes' : 'completa', rutina, reps: 1, tof: '', caida: false, elementoCaida: 10,
+    e.nueva = { ...(e.nueva || { desde: 1, hasta: 10 }), tipo: d.v === 'partes' ? 'partes' : 'completa', rutina, reps: 1, tof: '', caida: false, elementoCaida: 10, hd: [],
       elementos: ((rutina === 'obligatorio' ? rec.obligatorio : rec.elementos) || []).slice() };
     render();
   };
@@ -891,23 +1154,39 @@
     const x = JSON.parse(JSON.stringify({ ...n, _file: null })); delete x._file;
     if (x.tipo === 'otro') {
       const keep = { tipo: 'otro', modo: n.modo || 'saltos', caida: !!n.caida };
-      if (keep.modo === 'esqueleto') Object.assign(keep, { esq: n.esq || 'atras', veces: Math.max(1, +n.veces || 1) });
+      if (keep.modo === 'esqueleto') Object.assign(keep, { esq: n.esq || 'atras', veces: Math.max(1, +n.veces || 1), elementos: esqueleto(S._rut?.elementos || [], n.esq || 'atras') });
       else { keep.saltos = (n.saltos || []).filter(Boolean); if (!keep.saltos.length) return toast('Añade al menos un salto'); }
       e.pasadas.push(keep); e.nueva = { ...n, veces: 1, caida: false, saltos: [null] }; render(); return toast(`Pasada ${e.pasadas.length} añadida`);
     }
     if (x.tipo === 'partes') { x.desde = Math.min(+n.desde, +n.hasta); x.hasta = Math.max(+n.desde, +n.hasta); x.reps = Math.max(1, +n.reps || 1); delete x.tof; delete x.caida; delete x.elementoCaida; }
-    else { x.tof = n.tof === '' ? null : +n.tof; x.elementoCaida = n.caida ? +n.elementoCaida : null; if (n._file) x._file = n._file; }
+    else { x.tof = n.tof === '' ? null : +n.tof; x.elementoCaida = n.caida ? +n.elementoCaida : null; if (n._file) x._file = n._file; if (!(x.hd || []).length) delete x.hd; }
     e.pasadas.push(x);
-    e.nueva = { ...n, reps: 1, tof: '', caida: false, elementoCaida: 10, _file: null };
+    e.nueva = { ...n, reps: 1, tof: '', caida: false, elementoCaida: 10, _file: null, hd: [] };
     if (n.tipo !== 'partes') A.tipoPasada({ v: n.rutina });
     toast(`Pasada ${e.pasadas.length} añadida`);
   };
+  A.marcaCama = (d, el, e) => {
+    const l = get(S.draft, d.k) || []; const mx = d.k === 'pu.hdm' ? (S.draft.puMax || 10) : 10; if (l.length >= mx) return toast(`Ya hay ${mx} saltos marcados`);
+    l.push(toqueSvg(el, e, 214, 428)); set(S.draft, d.k, l);
+    if (d.k === 'pu.hdm' && S.draft.pu) S.draft.pu.H = calcHD(l, S.draft.puMax || 10).H;
+    render();
+  };
+  A.quitarMarca = d => { const l = get(S.draft, d.k) || []; l.pop(); aterrPu(d.k); if (d.k === 'pu.hdm' && S.draft.pu) S.draft.pu.H = l.length ? calcHD(l, S.draft.puMax || 10).H : ''; render(); };
+  A.borrarMarcas = d => { set(S.draft, d.k, []); aterrPu(d.k); if (d.k === 'pu.hdm' && S.draft.pu) S.draft.pu.H = ''; render(); };
+  A.marcaDiana = (d, el, e) => {
+    const l = get(S.draft, d.k) || []; if (l.length >= 6) return toast('Como mucho 5 pasos');
+    l.push(toqueSvg(el, e, 200, 300)); set(S.draft, d.k, l); aterrPu(d.k); render();
+  };
+  const aterrPu = k => { if (k === 'pu.toques' && S.draft.pu) { const a = calcAterr(S.draft.pu.toques); S.draft.pu.aterr = a ? a.aterr : 0; } };
+  A.verClasif = d => ir('clasificacion', { mes: d.mes || mesDe() });
+  A.verInforme = d => ir('informe', { id: d.id || S.perfil.id, mes: d.mes || mesDe() });
+  A.imprimir = () => window.print();
   A.quitarVideoPase = d => { delete S.draft.ed.pases[+d.i]._file; render(); };
   A.addSalto = () => { S.draft.et.nueva.saltos.push(null); render(); };
   A.addPase = async d => {
     const pases = (await L({ tipo: 'pases_dmt', gimnasta: S.perfil.id }))[0]?.datos.actuales || {};
     const base = d.n && pases[d.n] ? JSON.parse(JSON.stringify(pases[d.n])) : { entrada: null, salida: null };
-    S.draft.ed.pases.push({ ...base, zona: '', pasos: 0, cambio: '' }); render();
+    S.draft.ed.pases.push({ ...base, toques: [] }); render();
   };
   A.instalarVisto = () => { window.DB_LS.set('instalar-visto', true); render(); };
   A.loginModo = () => { S.p = { crear: !S.p.crear }; render(); };
@@ -950,8 +1229,13 @@
   A.toggleObj = async d => {
     const r = await buscarRegistro(d.id);
     await guardando(async () => {
-      if (r.autor === S.perfil.id) await DB.actualizar(r.id, { ...r.datos, hecho: !r.datos.hecho });
-      else { const datos = { ...(S.perfil.datos || {}) }; datos.hechos = { ...(datos.hechos || {}), [r.id]: !(datos.hechos || {})[r.id] }; S.perfil = await DB.actualizarPerfil({ datos }); }
+      if (r.autor === S.perfil.id) await DB.actualizar(r.id, { ...r.datos, hecho: !r.datos.hecho, hechoEn: !r.datos.hecho ? hoy() : null });
+      else {
+        const datos = { ...(S.perfil.datos || {}) }; const ya = !!(datos.hechos || {})[r.id];
+        datos.hechos = { ...(datos.hechos || {}), [r.id]: !ya };
+        const en = { ...(datos.hechosEn || {}) }; if (ya) delete en[r.id]; else en[r.id] = hoy(); datos.hechosEn = en;
+        S.perfil = await DB.actualizarPerfil({ datos });
+      }
     });
   };
   A.togglePend = async d => { const r = await buscarRegistro(d.id); await guardando(() => DB.actualizar(r.id, { ...r.datos, conseguido: !r.datos.conseguido }), r.datos.conseguido ? null : '¡Conseguido!'); };
@@ -977,15 +1261,15 @@
   A.guardarPunt = async d => {
     const r = await buscarRegistro(d.id); const i = +d.i; const dmt = r.tipo === 'entreno_dmt';
     const pas = JSON.parse(JSON.stringify(itemsDe(r))); const x = pas[i];
-    const pu = S.draft.pu; const c = dmt ? calcPuntDmt(x, pu) : calcPunt(x, pu);
+    const pu = S.draft.pu; const c = dmt ? calcPuntDmt(x, pu) : calcPunt(x, pu, umbralTriples((await P()).find(p => p.id === r.gimnasta)));
     if (x.video && !(await confirmar('Se guardará la nota y se borrará el vídeo para liberar espacio. ¿Continuar?', 'Guardar y borrar'))) return;
     S.modal = () => modalEntreno(r.id);
     await guardando(async () => {
-      x.puntuacion = dmt ? { ded: pu.ded.map(Number), aterr: +pu.aterr || 0, D: c.D, E: c.E, total: c.total, fecha: hoy() }
-        : { ded: pu.ded.map(Number), aterr: +pu.aterr || 0, H: pu.H === '' ? null : pu.H, D: c.D, E: c.E, T: c.T, total: c.total, fecha: hoy() };
+      x.puntuacion = dmt ? { ded: pu.ded.map(Number), aterr: +pu.aterr || 0, toques: (pu.toques || []).length ? pu.toques : null, P: c.P, D: c.D, E: c.E, total: c.total, fecha: hoy() }
+        : { ded: pu.ded.map(Number), aterr: +pu.aterr || 0, H: pu.H === '' ? null : pu.H, hdm: (pu.hdm || []).length ? pu.hdm : null, D: c.D, E: c.E, T: c.T, total: c.total, fecha: hoy() };
       if (x.video) { try { await DB.borrarVideo(x.video); } catch (e) { console.warn(e); } x.video = null; x.videoBorrado = true; }
       if (dmt) await DB.actualizar(r.id, { ...r.datos, pases: pas });
-      else { const { fecha, notas, valoracion, observacion } = r.datos; await DB.actualizar(r.id, { fecha, notas: notas || '', valoracion, observacion, pasadas: pas }); } S.draft.pu = undefined; S.draft.pi = undefined;
+      else await DB.actualizar(r.id, { ...r.datos, pasadas: pas }); S.draft.pu = undefined; S.draft.pi = undefined;
     }, 'Puntuación guardada');
   };
   A.guardarValoracion = async d => {
@@ -997,10 +1281,16 @@
     abrir(async () => `<form data-f="resultados" data-id="${r.id}"><h2>Resultados · ${esc(r.datos.nombre)}</h2><textarea id="res-txt" name="resultados" rows="4">${esc(r.datos.resultados || '')}</textarea>
       <div class="fila fin"><button type="button" class="btn sec" data-act="cerrar">Cancelar</button><button class="btn">Guardar</button></div></form>`);
   };
-  A.toggleAus = d => { const a = S.draft.aus; const i = a.indexOf(d.id); i >= 0 ? a.splice(i, 1) : a.push(d.id); render(); };
+  // Presente → Tarde → Falta → Presente
+  A.toggleAus = d => {
+    const a = S.draft.aus; const t = S.draft.tar || (S.draft.tar = {}); const i = a.indexOf(d.id);
+    if (i >= 0) a.splice(i, 1); else if (t[d.id] != null) { delete t[d.id]; a.push(d.id); } else t[d.id] = 5;
+    render();
+  };
   A.guardarAsis = async d => {
     const gs = await gimnastas(); const aus = S.draft.aus;
-    const datos = { fecha: S.p.fecha || hoy(), ausentes: aus.slice(), presentes: gs.map(g => g.id).filter(id => !aus.includes(id)) };
+    const tarde = {}; Object.entries(S.draft.tar || {}).forEach(([id, m]) => { if (!aus.includes(id)) tarde[id] = Math.max(0, +m || 0); });
+    const datos = { fecha: S.p.fecha || hoy(), ausentes: aus.slice(), presentes: gs.map(g => g.id).filter(id => !aus.includes(id)), tarde };
     await guardando(() => d.id ? DB.actualizar(d.id, datos) : DB.agregar('asistencia', datos, null), 'Lista guardada');
   };
   A.elNuevo = (d) => {
@@ -1024,9 +1314,11 @@
     const d = S.draft.on; const fFoto = form.querySelector('#on-foto')?.files?.[0];
     if (!d.nombre?.trim()) return;
     if (d.rol === 'gimnasta' && !d.categoria) { S.p = { err: 'Elige tu categoría.' }; return render(); }
+    if (d.rol === 'gimnasta' && !d.sexo) { S.p = { err: 'Elige si eres chica o chico.' }; return render(); }
     try {
       const datos = { nombre: d.nombre.trim(), categoria: d.rol === 'gimnasta' ? d.categoria : null, disciplinas: d.rol === 'gimnasta' ? d.disciplinas : [] };
       const extra = fFoto ? { foto: await fotoPerfil(fFoto) } : {};
+      if (d.rol === 'gimnasta' && d.sexo) extra.sexo = d.sexo;
       S.perfil = S.perfil ? await DB.actualizarPerfil({ ...datos, datos: { ...(S.perfil.datos || {}), ...extra } }) : await DB.crearPerfil({ ...datos, datos: extra }, d.club);
       if (d.rol === 'entrenador') {
         const ok = await DB.hacermeEntrenador(d.codigo || '');
@@ -1052,7 +1344,9 @@
         const t = document.getElementById('prog-t'); if (t) t.textContent = `Vídeo ${k + 1} de ${conVideo.length}: subiendo…`;
         pasadas[i].video = await DB.subirVideo(blob); pasadas[i].videoMB = Math.round(blob.size / 1e5) / 10;
       }
-      await DB.agregar('entreno_tra', { fecha: d.fecha || hoy(), notas: d.notas || '', pasadas, wellness: d.wellness }, yo);
+      const rec = (await L({ tipo: 'rutina', gimnasta: yo }))[0]?.datos || {};
+      pasadas.forEach(x => { if (x.tipo === 'completa') x.modificado = esModificada(x, x.rutina === 'obligatorio' ? rec.obligatorio : rec.elementos); });
+      await DB.agregar('entreno_tra', { fecha: d.fecha || hoy(), notas: d.notas || '', pasadas, wellness: d.wellness, muelles: Math.max(0, +d.muelles || 0) }, yo);
       S.modal = null; S.draft.et = null; limpiar(); toast('Entreno guardado');
     } catch (e) { S.modal = null; toast(errorMsg(e)); }
   };
@@ -1071,7 +1365,7 @@
         const t = document.getElementById('prog-t'); if (t) t.textContent = `Vídeo ${k + 1} de ${conVideo.length}: subiendo…`;
         pases[i].video = await DB.subirVideo(blob); pases[i].videoMB = Math.round(blob.size / 1e5) / 10;
       }
-      await DB.agregar('entreno_dmt', { ...d, pases, fecha: d.fecha || hoy(), entradas: d.entradas.filter(x => x.elemento), salidas: d.salidas.filter(x => x.elemento) }, S.perfil.id);
+      await DB.agregar('entreno_dmt', { ...d, muelles: Math.max(0, +d.muelles || 0), pases, fecha: d.fecha || hoy(), entradas: d.entradas.filter(x => x.elemento), salidas: d.salidas.filter(x => x.elemento) }, S.perfil.id);
       S.modal = null; S.draft.ed = null; limpiar(); toast('Entreno guardado');
     } catch (e) { S.modal = null; toast(errorMsg(e)); }
   };
@@ -1123,7 +1417,7 @@
     const disc = [...form.querySelectorAll('input[name=disc]:checked')].map(i => i.value);
     const patch = { nombre: o.nombre.trim() };
     const f = form.querySelector('#pf-foto')?.files?.[0]; if (f) patch.datos = { ...(S.perfil.datos || {}), foto: await fotoPerfil(f) };
-    if (S.perfil.rol === 'gimnasta') { patch.categoria = o.categoria; patch.disciplinas = disc.length ? disc : S.perfil.disciplinas; }
+    if (S.perfil.rol === 'gimnasta') { patch.categoria = o.categoria; patch.disciplinas = disc.length ? disc : S.perfil.disciplinas; if (o.sexo) patch.datos = { ...(patch.datos || S.perfil.datos || {}), sexo: o.sexo }; }
     S.perfil = await DB.actualizarPerfil(patch);
   }, 'Perfil guardado');
   F.serGimnasta = async (o, form) => {
@@ -1131,7 +1425,7 @@
     if (!disc.length) return toast('Elige al menos una disciplina');
     try {
       const ok = await DB.hacermeGimnasta(o.codigo); if (!ok) return toast('El código del club no es correcto');
-      await DB.actualizarPerfil({ categoria: o.categoria, disciplinas: disc });
+      await DB.actualizarPerfil({ categoria: o.categoria, disciplinas: disc, ...(o.sexo ? { datos: { ...(S.perfil.datos || {}), sexo: o.sexo } } : {}) });
       S.perfil = await DB.miPerfil(); limpiar(); S.hist = []; ir('inicio', {}, false); toast('Modo gimnasta activado');
     } catch (e) { toast(e.message?.includes('hacerme_gimnasta') || e.code === 'PGRST202' ? 'Falta actualizar la base de datos (paso SQL de la v13)' : 'No se ha podido cambiar: ' + (e.message || e)); }
   };
@@ -1169,6 +1463,9 @@
     }
     if (el.dataset.b) { bind(el); if ('r' in el.dataset || 'rBlur' in el.dataset) render(); }
   });
+  // Buscador: oculta las tarjetas cuyo nombre no coincide (sin redibujar, así no se pierde el teclado)
+  document.addEventListener('input', e => { const el = e.target; if (!el.dataset.filtro) return; const q = sinTilde(el.value.trim());
+    document.querySelectorAll(el.dataset.filtro).forEach(c => { c.hidden = !!q && !(c.dataset.nombre || '').includes(q); }); });
   document.addEventListener('input', e => { const el = e.target; if (el.dataset.b && el.type !== 'checkbox' && el.tagName !== 'SELECT') bind(el); });
   function bind(el) {
     let v = el.type === 'checkbox' ? el.checked : el.value;
