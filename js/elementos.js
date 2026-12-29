@@ -263,7 +263,8 @@
   const fig = e => e ? `${e.q | 0}${e.q ? (e.t || '0') : ''}${e.p || ''}`.replace(/^0(\d)/, '$1') : '';
 
   // Dificultad de una rutina de trampolín: suma; un elemento repetido no cuenta.
-  function ddRutina(lista, hasta) {
+  // umbral: nº de triples sin bonus (5 chicos, 2 chicas; §17.1.7). Solo cuentan elementos diferentes.
+  function ddRutina(lista, hasta, umbral = 5) {
     const vistos = new Set(); let total = 0; const det = [];
     (lista || []).forEach((e, i) => {
       if (!e || (hasta != null && i >= hasta)) { det.push(0); return; }
@@ -271,9 +272,9 @@
       if (vistos.has(k)) v = 0; vistos.add(k);
       det.push(v); total += v;
     });
-    // Más de 5 triples: +0,3 por cada triple a partir del sexto
-    const triples = (lista || []).filter((e, i) => e && (hasta == null || i < hasta) && esTriple(e)).length;
-    const bonus = r1(Math.max(0, triples - 5) * 0.3);
+    // Más de `umbral` triples diferentes: +0,3 por cada triple más
+    const triples = new Set((lista || []).filter((e, i) => e && (hasta == null || i < hasta) && esTriple(e)).map(clave)).size;
+    const bonus = r1(Math.max(0, triples - umbral) * 0.3);
     return { total: r1(total + bonus), bonus, triples, det, repetidos: det.map((v, i) => lista[i] && v === 0 && ddTra(lista[i]) > 0) };
   }
 

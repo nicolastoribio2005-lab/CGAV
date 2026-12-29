@@ -3,6 +3,19 @@
    - Demo (sin configurar): todo se guarda en este dispositivo, para probar la app. */
 (function () {
   const CFG = window.APP_CONFIG || {};
+  // Cuenta, para cada gimnasta, lo que da puntos entre dos fechas (modo de prueba)
+  function calcularClasif(s, desde, hasta) {
+    const en = f => f && f >= desde && f <= hasta;
+    return s.perfiles.filter(p => p.rol === 'gimnasta').map(p => {
+      const regs = s.registros.filter(r => r.gimnasta === p.id);
+      const ents = regs.filter(r => (r.tipo === 'entreno_tra' || r.tipo === 'entreno_dmt') && en(r.datos.fecha));
+      const comp = ents.filter(r => r.tipo === 'entreno_tra').flatMap(r => Array.isArray(r.datos.pasadas) ? r.datos.pasadas : []).filter(x => x.tipo === 'completa' && !x.caida);
+      const hechosEn = (p.datos && p.datos.hechosEn) || {};
+      const obj = s.registros.filter(o => o.tipo === 'objetivo' && o.autor === p.id && o.datos.hecho && en(o.datos.hechoEn || String(o.actualizado || o.creado || '').slice(0, 10))).length
+        + Object.values(hechosEn).filter(en).length;
+      return { gimnasta: p.id, muelles: ents.reduce((a, r) => a + (parseInt(r.datos.muelles, 10) || 0), 0), completas: comp.filter(x => !x.modificado).length, modificadas: comp.filter(x => x.modificado).length, objetivos: obj };
+    });
+  }
   const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id' + Date.now() + Math.random().toString(16).slice(2));
   const ahora = () => new Date().toISOString();
 
@@ -47,6 +60,8 @@
       if (String(codigo).trim().toUpperCase() !== 'ENTRENA') return false;
       const s = this._s(); s.perfiles.find(x => x.id === s.yo).rol = 'entrenador'; this._g(s); return true;
     },
+    // Puntos del mes: lo mismo que la función clasificacion() de Supabase
+    async clasificacion(desde, hasta) { return calcularClasif(this._s(), desde, hasta); },
     async hacermeGimnasta(codigo) {
       if (String(codigo).trim().toUpperCase() !== 'CGAV') return false;
       const s = this._s(); s.perfiles.find(x => x.id === s.yo).rol = 'gimnasta'; this._g(s); return true;
@@ -76,9 +91,9 @@
     async sembrar() {
       const E = window.EL.POR_ID, s = { perfiles: [], registros: [], yo: null };
       const c = { id: uid(), nombre: 'Álex', rol: 'entrenador', categoria: null, disciplinas: [], datos: {}, creado: ahora() };
-      const g1 = { id: uid(), nombre: 'Lucía', rol: 'gimnasta', categoria: '15-16', disciplinas: ['tra', 'dmt'], datos: {}, creado: ahora() };
-      const g2 = { id: uid(), nombre: 'Martín', rol: 'gimnasta', categoria: '13-14', disciplinas: ['tra'], datos: {}, creado: ahora() };
-      const g3 = { id: uid(), nombre: 'Sara', rol: 'gimnasta', categoria: '17-21', disciplinas: ['dmt'], datos: {}, creado: ahora() };
+      const g1 = { id: uid(), nombre: 'Lucía', rol: 'gimnasta', categoria: '15-16', disciplinas: ['tra', 'dmt'], datos: { sexo: 'f' }, creado: ahora() };
+      const g2 = { id: uid(), nombre: 'Martín', rol: 'gimnasta', categoria: '13-14', disciplinas: ['tra'], datos: { sexo: 'm' }, creado: ahora() };
+      const g3 = { id: uid(), nombre: 'Sara', rol: 'gimnasta', categoria: '17-21', disciplinas: ['dmt'], datos: { sexo: 'f' }, creado: ahora() };
       s.perfiles.push(c, g1, g2, g3);
       const add = (tipo, autor, gimnasta, datos, diasAtras = 0) => {
         const t = new Date(Date.now() - diasAtras * 864e5).toISOString();
@@ -142,6 +157,7 @@
       async actualizarPerfil(patch) { delete patch.rol; return ok(await sb.from('perfiles').update(patch).eq('id', yo).select().single()); },
       async hacermeEntrenador(codigo) { return ok(await sb.rpc('hacerme_entrenador', { codigo: String(codigo).trim() })); },
       async hacermeGimnasta(codigo) { return ok(await sb.rpc('hacerme_gimnasta', { codigo: String(codigo).trim() })); },
+      async clasificacion(desde, hasta) { return ok(await sb.rpc('clasificacion', { desde, hasta })) || []; },
       async perfiles() {
         try { const d = ok(await sb.from('perfiles').select('*').order('nombre')); ls.set(cacheKey('perfiles'), d); return d; }
         catch (e) { const c = ls.get(cacheKey('perfiles')); if (c && !navigator.onLine) return c; throw e; }
