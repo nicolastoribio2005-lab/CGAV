@@ -468,3 +468,47 @@ li.dmt .con-ilu .disc-n{color:var(--verde)}
 .ve-grande{width:100%;max-height:62vh;border-radius:14px;background:#000;margin:8px 0 12px}
 .ve-mios{border:2px solid var(--morado)}
 .sec-ilu h2{flex:1;margin:0}
+
+/* v22 */
+.vacio-ilu{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:18px 12px;color:var(--sub)}
+.vacio-ilu .ilu{width:72px;height:72px;border-radius:20px;opacity:.9}.vacio-ilu p{max-width:320px;margin:0}.vacio-ilu .btn{margin-top:6px}
+.ilu-medalla{background:linear-gradient(145deg,#ffc93c,#e09000);box-shadow:0 6px 14px #e0900038}.ilu-medalla .i-r{stroke:#fff}.ilu-medalla .i-m{stroke:#fff;stroke-dasharray:none;stroke-width:2.5}
+.ilu-estrella{background:linear-gradient(145deg,#7a5cff,#4326c9);box-shadow:0 6px 14px #4326c938}
+.ilu-copia{background:linear-gradient(145deg,#3aa0ff,#1460c9);box-shadow:0 6px 14px #1460c938}.ilu-copia .i-r{stroke:#fff}
+.ilu-campana{background:linear-gradient(145deg,#ff8a3d,#d9480f);box-shadow:0 6px 14px #d9480f38}.ilu-campana .i-r{stroke:#fff}
+.ilu-pesa{background:linear-gradient(145deg,#4a5568,#1f2733)}
+/* confeti */
+.confeti{position:fixed;inset:0;pointer-events:none;z-index:50;overflow:hidden}
+.confeti i{position:absolute;top:-14px;width:9px;height:14px;border-radius:2px;animation:caer 1.8s cubic-bezier(.2,.6,.4,1) forwards}
+@keyframes caer{to{transform:translate(var(--x),105vh) rotate(var(--r));opacity:.9}}
+/* vídeos del entreno: miniaturas más grandes */
+.ve-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.ve-hora{font-size:13px;padding:22px 8px 7px}.ve-hora b{font:700 20px/1 Fredoka,Barlow,sans-serif;margin-right:2px}
+.ve-de{position:absolute;top:6px;right:6px;max-width:calc(100% - 46px);background:#fff;color:#2a1033;border-radius:999px;font:700 12px Barlow,sans-serif;padding:2px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 6px #0004}
+.ve-de.mio{background:var(--verde);color:#fff}
+.ve-v.con-dueno img,.ve-v.con-dueno video{filter:saturate(.55) brightness(.85)}
+.ve-v .ve-x+.ve-de,.ve-v:has(.ve-x) .ve-de{right:40px}
+.ve-mios .seg{margin:8px 0}
+/* cola sin conexión, avisos, guía */
+.cola{border-left:6px solid var(--morado)}
+.push{display:flex;gap:12px;align-items:flex-start}.push .ilu{width:46px;height:46px;border-radius:14px}
+.mini.on{background:var(--morado);color:#fff;border-color:var(--morado)}
+.guia{text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}.guia .ilu{width:96px;height:96px;border-radius:26px;margin:6px 0}
+.guia p{max-width:360px}.guia .fila{width:100%}.guia .puntos{display:flex;gap:6px;margin:6px 0}.guia .puntos i{width:8px;height:8px;border-radius:50%;background:var(--linea)}.guia .puntos i.on{background:var(--morado);width:22px;border-radius:9px}
+.resumen-sem .pills{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}.gim-pill{cursor:pointer}
+.res-cmp{font-size:14px;color:var(--sub);margin-top:6px}.res-cmp .mejor{color:var(--ok)}.res-cmp .peor{color:var(--rojo)}
+.ganadores li{display:flex;justify-content:space-between;align-items:center;gap:10px}.ganadores .gan{display:flex;align-items:center;gap:8px}.ganadores .avatar{width:30px;height:30px;font-size:12px}
+.cm-dif{display:block;color:var(--claro)!important;font-weight:600}
+.barra.grande i.indet{width:35%;animation:indet 1.2s ease-in-out infinite alternate}
+@keyframes indet{from{transform:translateX(-10%)}to{transform:translateX(200%)}}
+.no-cierres{background:light-dark(#fff6d1,#3a2e08);border-radius:12px;padding:10px 12px;font-weight:600;color:light-dark(#6b4b00,#f1d98a)}
+.barra.uso{height:16px}.barra.uso i{background:var(--verde)}.barra.uso i.mal{background:var(--rojo)}
+.progreso h4{margin-top:10px}
+/* pantalla de carga con el logo */
+.splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:radial-gradient(circle at 50% 35%,#a316b1,#84018f 55%,#5a0062);color:#fff;z-index:100}
+.splash img{width:120px;height:120px;border-radius:30px;background:#fff;padding:8px;box-shadow:0 0 0 4px var(--amarillo),0 14px 40px #0005}
+.splash b{font:600 28px Fredoka,Barlow,sans-serif}
+.splash .spin{width:28px;height:28px;border-radius:50%;border:3px solid #ffffff55;border-top-color:var(--amarillo);animation:girar .8s linear infinite}
+@keyframes girar{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.splash .spin,.barra.grande i.indet{animation:none}}
+.guia{position:relative}.guia-x{position:absolute;top:-4px;right:-4px}

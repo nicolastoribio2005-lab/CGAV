@@ -66,6 +66,57 @@
   const gimnastas = async () => (await P()).filter(p => p.rol === 'gimnasta');
   const nombreDe = async id => ((await P()).find(p => p.id === id) || {}).nombre || '—';
 
+  // ---------- guardar sin cobertura ----------
+  // Si no hay conexión, lo que se guarda (entrenos con sus vídeos, ausencias, lesiones…) se queda en el móvil y se envía solo al volver la red.
+  const COLA = 'cola-envios';
+  const cola = () => (window.DB_LS.get(COLA) || []).filter(x => x.yo === S.perfil?.id);
+  const esRed = e => !navigator.onLine || /Failed to fetch|NetworkError|Load failed|network|Sin conexión/i.test((e && (e.message || e.error_description)) || String(e));
+  function idbCola() { return new Promise((res, rej) => { try { const r = indexedDB.open('entrenos-cola', 1); r.onupgradeneeded = () => r.result.createObjectStore('b'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }); }
+  async function blobPut(k, b) { const d = await idbCola(); await new Promise((r, j) => { const t = d.transaction('b', 'readwrite'); t.objectStore('b').put(b, k); t.oncomplete = r; t.onerror = () => j(t.error); }); }
+  async function blobGet(k) { const d = await idbCola(); return new Promise((r, j) => { const q = d.transaction('b').objectStore('b').get(k); q.onsuccess = () => r(q.result); q.onerror = () => j(q.error); }); }
+  async function blobDel(k) { try { const d = await idbCola(); d.transaction('b', 'readwrite').objectStore('b').delete(k); } catch (e) { } }
+  async function encolar(tipo, datos, gimnasta, vids = []) {
+    const id = (crypto.randomUUID ? crypto.randomUUID() : 'c' + Date.now() + Math.random().toString(16).slice(2));
+    const vs = [];
+    for (const [k, v] of vids.entries()) { const key = id + '-' + k; await blobPut(key, v.blob); vs.push({ campo: v.campo, i: v.i, key, mb: Math.round(v.blob.size / 1e5) / 10 }); }
+    const l = window.DB_LS.get(COLA) || []; l.push({ id, yo: S.perfil.id, tipo, datos, gimnasta, vids: vs, creado: new Date().toISOString() }); window.DB_LS.set(COLA, l);
+    S._encolado = true;
+  }
+  // Guarda un registro nuevo; los vídeos (vids: [{campo, i, blob}]) se suben antes y su ruta se apunta en datos[campo][i].video
+  async function agregarSeguro(tipo, datos, gimnasta = null, vids = []) {
+    const pend = vids.slice();
+    try {
+      if (!navigator.onLine) throw new Error('Failed to fetch');
+      while (pend.length) { const v = pend[0]; datos[v.campo][v.i].video = await DB.subirVideo(v.blob); datos[v.campo][v.i].videoMB = Math.round(v.blob.size / 1e5) / 10; pend.shift(); }
+      return await DB.agregar(tipo, datos, gimnasta);
+    } catch (e) { if (!esRed(e)) throw e; await encolar(tipo, datos, gimnasta, pend); return null; }
+  }
+  async function enviarCola(silencio = false) {
+    if (S._enviandoCola || !S.perfil || !navigator.onLine) return; const mia = cola(); if (!mia.length) return;
+    S._enviandoCola = true; let n = 0;
+    try {
+      for (const it of mia) {
+        try {
+          for (const v of it.vids.slice()) {
+            const b = await blobGet(v.key); if (b) { it.datos[v.campo][v.i].video = await DB.subirVideo(b); it.datos[v.campo][v.i].videoMB = v.mb; }
+            it.vids = it.vids.filter(x => x !== v); window.DB_LS.set(COLA, (window.DB_LS.get(COLA) || []).map(x => x.id === it.id ? it : x)); blobDel(v.key);
+          }
+          await DB.agregar(it.tipo, it.datos, it.gimnasta);
+          window.DB_LS.set(COLA, (window.DB_LS.get(COLA) || []).filter(x => x.id !== it.id)); n++;
+        } catch (e) { console.warn('cola', e); if (esRed(e)) break; }
+      }
+    } finally { S._enviandoCola = false; }
+    if (n) { limpiar(); if (!silencio) toast(`Enviado ${n === 1 ? '1 registro guardado' : n + ' registros guardados'} sin conexión ✓`); else render(); }
+  }
+  window.addEventListener('online', () => enviarCola());
+  const NOM_COLA = { entreno_tra: 'entreno de trampolín', entreno_dmt: 'entreno de DMT', ausencia: 'aviso de ausencia', lesion: 'lesión', objetivo: 'objetivo', resultado: 'resultado', asistencia: 'lista de asistencia', observacion: 'observación', aviso: 'aviso', competicion: 'competición' };
+  function tarjetaCola() {
+    const l = cola(); if (!l.length) return '';
+    return `<div class="tarjeta cola"><b>${l.length === 1 ? '1 cosa guardada' : l.length + ' cosas guardadas'} en el móvil sin enviar</b>
+      <p>${esc(l.map(x => (NOM_COLA[x.tipo] || x.tipo) + (x.datos?.fecha ? ' del ' + fmtF(x.datos.fecha) : '')).join(' · '))}. ${l.length === 1 ? 'Se enviará sola' : 'Se enviarán solas'} cuando vuelva la conexión.</p>
+      <button class="mini" data-act="enviarCola">Enviar ahora</button></div>`;
+  }
+
   // ---------- iconos ----------
   const I = {
     inicio: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -87,6 +138,9 @@
     tirita: '<rect x="3" y="8.5" width="18" height="7" rx="3.5" transform="rotate(-45 12 12)"/><path d="M10.5 10.5h.01M13.5 13.5h.01M13.5 10.5h.01M10.5 13.5h.01"/>',
     pesa: '<path d="M6 7v10M18 7v10M3 9.5v5M21 9.5v5M6 12h12"/>',
     perfil: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.4 4.1-6.5 8-6.5s7 2.1 8 6.5"/>',
+    disco: '<ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/>',
+    campana: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+    ayuda: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
   };
   const ico = n => `<svg viewBox="0 0 24 24" class="ico" aria-hidden="true">${I[n]}</svg>`;
 
@@ -173,13 +227,13 @@
       <div class="cab-t"><b>${esc(TITULOS[S.vista] || 'Entrenos')}</b><small>${esc(S.perfil?.nombre || '')}${coach() ? ' · entrenador/a' : ''}</small></div>
       ${DB.modo === 'demo' ? '<button class="pill demo" data-act="cambiarUsuario">Prueba · cambiar</button>' : ''}</header>`;
   }
-  const TITULOS = { videosEntreno: 'Vídeos del entreno', clasificacion: 'Clasificación', informe: 'Informe del mes', resultados: 'Mis resultados', inicio: 'Inicio', rutina: 'Mi rutina', entreno: 'Entrenos', objetivos: 'Objetivos', mas: 'Más', competiciones: 'Competiciones', pendientes: 'Por aprender', lesiones: 'Lesiones y dolor', prep: 'Preparación física', perfil: 'Mi perfil', equipo: 'Equipo', gimnasta: 'Gimnasta', asistencia: 'Asistencia', calendario: 'Calendario y avisos', objetivosEquipo: 'Objetivos del equipo' };
+  const TITULOS = { datosClub: 'Espacio y copia', avisosMovil: 'Notificaciones', videosEntreno: 'Vídeos del entreno', clasificacion: 'Clasificación', informe: 'Informe del mes', resultados: 'Mis resultados', inicio: 'Inicio', rutina: 'Mi rutina', entreno: 'Entrenos', objetivos: 'Objetivos', mas: 'Más', competiciones: 'Competiciones', pendientes: 'Por aprender', lesiones: 'Lesiones y dolor', prep: 'Preparación física', perfil: 'Mi perfil', equipo: 'Equipo', gimnasta: 'Gimnasta', asistencia: 'Asistencia', calendario: 'Calendario', objetivosEquipo: 'Objetivos del equipo' };
   function nav() {
     const tabs = coach()
       ? [['inicio', 'Inicio'], ['equipo', 'Equipo'], ['asistencia', 'Asistencia'], ['calendario', 'Calendario'], ['mas', 'Más']]
       : [['inicio', 'Inicio'], ['rutina', tiene('tra') ? 'Rutina' : 'Pases'], ['entreno', 'Entreno'], ['objetivos', 'Objetivos'], ['mas', 'Más']];
     const ic = { inicio: 'inicio', equipo: 'equipo', asistencia: 'asistencia', calendario: 'calendario', mas: 'mas', rutina: 'rutina', entreno: 'entreno', objetivos: 'objetivos' };
-    const activa = { gimnasta: 'equipo', competiciones: coach() ? 'calendario' : 'mas', resultados: 'mas', pendientes: 'mas', lesiones: 'mas', prep: 'mas', perfil: 'mas', objetivosEquipo: 'mas' }[S.vista] || S.vista;
+    const activa = { gimnasta: 'equipo', competiciones: coach() ? 'calendario' : 'mas', datosClub: 'mas', avisosMovil: 'mas', clasificacion: 'mas', informe: coach() ? 'equipo' : 'mas', resultados: 'mas', pendientes: 'mas', lesiones: 'mas', prep: 'mas', perfil: 'mas', objetivosEquipo: 'mas' }[S.vista] || S.vista;
     return `<nav class="nav">${tabs.map(([v, t]) => `<button data-act="tab" data-v="${v}" class="${activa === v ? 'on' : ''}" aria-label="${t}">${ico(ic[v])}<span>${t}</span></button>`).join('')}</nav>`;
   }
 
@@ -205,6 +259,11 @@
     aviso: `<path class="i-p" d="M10 26v12h8l18 10V16L18 26z"/><path class="i-p" d="M18 38l4 12h6l-3-11"/><path class="i-m" d="M44 24q4 8 0 16M50 19q7 13 0 26"/>`,
     ausencia: `<rect class="i-p" x="10" y="14" width="44" height="40" rx="5"/><path class="i-p" d="M10 24h44M22 9v9M42 9v9"/><path class="i-r" d="M26 32l12 12M38 32L26 44"/>`,
     corazon: `<path class="i-p" d="M32 52S10 39 10 24a10 10 0 0 1 22-6 10 10 0 0 1 22 6c0 15-22 28-22 28z"/><path class="i-r" d="M16 32h8l4-7 5 13 4-6h11"/>`,
+    medalla: `<path class="i-r" d="M22 6l10 18 10-18"/><circle class="i-p" cx="32" cy="38" r="16"/><path class="i-m" d="M32 30l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>`,
+    estrella: `<path class="i-p" d="M32 8l7 15 16 2-12 11 3 16-14-8-14 8 3-16L9 25l16-2z"/><path class="i-r" d="M50 6v8M46 10h8"/>`,
+    pesa: `<path class="i-p" d="M18 20v24M46 20v24M10 26v12M54 26v12M18 32h28"/>`,
+    copia: `<path class="i-p" d="M14 12h26l10 10v30H14z"/><path class="i-p" d="M40 12v10h10"/><path class="i-r" d="M32 28v16M25 37l7 7 7-7"/>`,
+    campana: `<path class="i-p" d="M18 44V30a14 14 0 0 1 28 0v14l4 4H14z"/><path class="i-r" d="M27 52a5 5 0 0 0 10 0"/><path class="i-m" d="M50 14q5 5 5 12M14 14q-5 5-5 12"/>`,
     objetivo: `<circle class="i-p" cx="32" cy="32" r="21"/><circle class="i-p" cx="32" cy="32" r="11"/><circle class="i-r" cx="32" cy="32" r="3" style="fill:var(--amarillo)"/>`,
   };
   const ilu = (n, cls = '') => `<span class="ilu ilu-${n} ${cls}" aria-hidden="true"><svg viewBox="0 0 64 64">${ILU[n]}</svg></span>`;
@@ -238,18 +297,19 @@
   const esModificada = (x, rut) => (x.elementos || []).some((e, i) => EL.clave(e) !== EL.clave((rut || [])[i]));
 
   // ----- Clasificación por puntos -----
-  const PUNTOS = { completa: 20, modificada: 10, objetivo: 5, muelle: -3 };
-  const puntosDe = c => c.completas * PUNTOS.completa + c.modificadas * PUNTOS.modificada + c.objetivos * PUNTOS.objetivo + c.muelles * PUNTOS.muelle;
+  // Decidido por Nico: pase completo de DMT igual a sus pases actuales +10, distinto +5 (2 pases = 1 rutina de trampolín)
+  const PUNTOS = { completa: 20, modificada: 10, dmt: 10, dmtMod: 5, objetivo: 5, muelle: -3 };
+  const puntosDe = c => c.completas * PUNTOS.completa + c.modificadas * PUNTOS.modificada + (c.dmt || 0) * PUNTOS.dmt + (c.dmtMod || 0) * PUNTOS.dmtMod + c.objetivos * PUNTOS.objetivo + c.muelles * PUNTOS.muelle;
   const mesDe = f => String(f || hoy()).slice(0, 7);
   const finMes = m => { const [y, mm] = m.split('-').map(Number); return fechaTxt(new Date(y, mm, 0)); };
   const mesTxt = m => { const [y, mm] = m.split('-').map(Number); return `${MESES_L[mm - 1]} ${y}`; };
   const MESES_L = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   const mesMas = (m, n) => { const [y, mm] = m.split('-').map(Number); const d = new Date(y, mm - 1 + n, 1); return fechaTxt(d).slice(0, 7); };
-  async function clasificacion(mes) {
-    const [filas, ps] = await Promise.all([DB.clasificacion(mes + '-01', finMes(mes)), P()]);
+  async function clasificacion(mes, desde, hasta) {
+    const [filas, ps] = await Promise.all([DB.clasificacion(desde || mes + '-01', hasta || finMes(mes)), P()]);
     return ps.filter(p => p.rol === 'gimnasta').map(p => {
       const f = filas.find(x => x.gimnasta === p.id) || {};
-      const c = { completas: +f.completas || 0, modificadas: +f.modificadas || 0, objetivos: +f.objetivos || 0, muelles: +f.muelles || 0 };
+      const c = { completas: +f.completas || 0, modificadas: +f.modificadas || 0, dmt: +f.dmt_completos || 0, dmtMod: +f.dmt_modificados || 0, objetivos: +f.objetivos || 0, muelles: +f.muelles || 0 };
       return { p, c, pts: puntosDe(c) };
     }).sort((a, b) => b.pts - a.pts || a.p.nombre.localeCompare(b.p.nombre));
   }
@@ -318,6 +378,23 @@
       <p class="ayuda">Opcional, para que tu entrenador/a lo puntúe. Se comprime al guardar y se borra cuando lo puntúa.</p>`;
   const sinTilde = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const vacio = t => `<p class="vacio">${esc(t)}</p>`;
+  // Pantalla vacía con dibujo y, si hace falta, un botón para empezar
+  const vacioIlu = (n, t, btn = '') => `<div class="vacio-ilu">${ilu(n)}<p>${esc(t)}</p>${btn}</div>`;
+  // Confeti con los colores del club al cumplir un objetivo
+  function confeti() {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const box = document.createElement('div'); box.className = 'confeti'; box.setAttribute('aria-hidden', 'true');
+    const col = ['#84018f', '#f3e60e', '#138a4b', '#b23ad1', '#ffffff'];
+    for (let i = 0; i < 46; i++) { const c = document.createElement('i'); c.style.cssText = `left:${Math.random() * 100}%;background:${col[i % col.length]};animation-delay:${Math.random() * 0.35}s;animation-duration:${1.4 + Math.random()}s;--x:${(Math.random() - 0.5) * 160}px;--r:${Math.random() * 720 - 360}deg`; box.appendChild(c); }
+    document.body.appendChild(box); setTimeout(() => box.remove(), 2800);
+  }
+  // Pantalla encendida mientras se suben vídeos (si el móvil lo permite) y aviso si se intenta cerrar la app
+  async function pantallaEncendida() {
+    let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch (e) { }
+    S._subiendo = true;
+    return () => { S._subiendo = false; try { lock && lock.release(); } catch (e) { } };
+  }
+  window.addEventListener('beforeunload', e => { if (S._subiendo) { e.preventDefault(); e.returnValue = ''; } });
   const estrellas = n => n ? `<span class="estrellas" aria-label="${n} de 5">${'★'.repeat(n)}${'☆'.repeat(5 - n)}</span>` : '';
 
   function resumenPasada(x) {
@@ -338,7 +415,7 @@
   const itemsDe = r => r.tipo === 'entreno_tra' ? pasadasDe(r) : (r.datos.pases || []);
   const porPuntuar = r => itemsDe(r).some(x => x.video && !x.puntuacion);
   async function listaEntrenos(lista, conNombre) {
-    if (!lista.length) return vacio('Aún no hay entrenos apuntados.');
+    if (!lista.length) return vacioIlu('tra', 'Aún no hay entrenos apuntados.', !coach() && S.vista !== 'entreno' ? '<button class="btn sec" data-act="tab" data-v="entreno">Apuntar mi primer entreno</button>' : '');
     const ps = await P();
     return `<ul class="lista">${lista.map(r => {
       const d = r.datos, nom = conNombre ? (ps.find(p => p.id === r.gimnasta) || {}).nombre : '';
@@ -351,6 +428,7 @@
 
   // ================= VISTAS =================
   const V = {};
+  const A = {};
 
   V.bienvenida = async () => {
     const s = window.DB_LS.get('entrenos-demo-v1');
@@ -396,7 +474,9 @@
     const [comps, avisos] = await Promise.all([L({ tipo: 'competicion' }), L({ tipo: 'aviso' })]);
     const avisosR = avisos.slice().sort((a, b) => (b.datos.fecha || '').localeCompare(a.datos.fecha || '')).slice(0, 3);
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: standalone)').matches && DB.modo !== 'demo' && !window.DB_LS.get('instalar-visto');
-    const banner = ios ? `<div class="tarjeta instalar"><b>Instala la app</b><p>En Safari pulsa el botón Compartir y luego <b>Añadir a pantalla de inicio</b>.</p><button class="mini" data-act="instalarVisto">Entendido</button></div>` : '';
+    const banner = (ios ? `<div class="tarjeta instalar"><b>Instala la app</b><p>En Safari pulsa el botón Compartir y luego <b>Añadir a pantalla de inicio</b>.</p><button class="mini" data-act="instalarVisto">Entendido</button></div>` : '')
+      + tarjetaCola()
+      + (pushPosible() && Notification.permission === 'default' && !window.DB_LS.get('push-visto') ? `<div class="tarjeta instalar push">${ilu('campana')}<div><b>Activa las notificaciones</b><p>${coach() ? 'Te avisamos cuando un gimnasta diga que no viene.' : 'Te avisamos cuando haya vídeos del entreno, avisos o notas nuevas.'}</p><div class="fila"><button class="mini on" data-act="pushOn">Activar</button><button class="mini" data-act="pushVisto">Ahora no</button></div></div></div>` : '');
     if (coach()) {
       const [ents, les, gs, aus] = await Promise.all([L({ tipo: ['entreno_tra', 'entreno_dmt'] }), L({ tipo: 'lesion' }), gimnastas(), L({ tipo: 'ausencia' })]);
       const ausP = aus.filter(a => (a.datos.fechaFin || a.datos.fecha) >= hoy()).sort((a, b) => a.datos.fecha.localeCompare(b.datos.fecha));
@@ -406,12 +486,23 @@
       const pend = ents.filter(porPuntuar);
       const activas = les.filter(l => l.datos.activa);
       limpiarVideosEntreno();
-      return `${banner}${cuentaAtras(comps, avisos)}
+      // Resumen de la semana: quién no ha apuntado entrenos en 7 días y quién lleva el wellness mal dos entrenos seguidos
+      const sinApuntar = gs.filter(g => !ents.some(e => e.gimnasta === g.id && (e.datos.fecha || '') >= hace(7)));
+      const racha = gs.filter(g => { const l = ents.filter(e => e.gimnasta === g.id && e.datos.wellness).sort((a, b) => (b.datos.fecha || '').localeCompare(a.datos.fecha || '')).slice(0, 2);
+        return l.length === 2 && l.every(r => ['cansancio', 'estres', 'dolor'].some(c => wellMal(c, +r.datos.wellness[c]))); });
+      const pillsG = (l, tab) => l.map(g => `<button class="pill gim-pill" data-act="verGimnasta" data-id="${g.id}" data-tab="${tab}">${esc(g.nombre)}</button>`).join(' ');
+      const resumen = gs.length ? `<section class="tarjeta resumen-sem">${secTit('objetivo', 'Resumen de la semana')}
+        <p><b>Sin apuntar entrenos en 7 días</b> <span class="pill${sinApuntar.length ? ' alerta' : ' ok'}">${sinApuntar.length}</span></p>${sinApuntar.length ? `<p class="pills">${pillsG(sinApuntar, 'entrenos')}</p>` : '<p class="ayuda">Todo el equipo ha apuntado algún entreno esta semana.</p>'}
+        <p><b>Wellness mal dos entrenos seguidos</b> <span class="pill${racha.length ? ' alerta' : ' ok'}">${racha.length}</span></p>${racha.length ? `<p class="pills">${pillsG(racha, 'wellness')}</p>` : '<p class="ayuda">Nadie lleva cansancio, estrés o dolor altos varios días.</p>'}</section>` : '';
+      const ult = window.DB_LS.get('ultima-copia');
+      const copia = DB.modo !== 'demo' && (!ult || ult < hace(30)) ? `<div class="tarjeta instalar"><b>Haz una copia de seguridad</b><p>${ult ? 'La última es del ' + esc(fmtF(ult)) + '.' : 'Aún no has hecho ninguna.'} El plan gratis no guarda copias: descárgala una vez al mes.</p><button class="mini" data-act="ir" data-v="datosClub">Hacer copia</button></div>` : '';
+      return `${banner}${copia}${cuentaAtras(comps, avisos)}
         <button class="tarjeta ve-boton" data-act="ir" data-v="videosEntreno">${ilu('video')}<span><b>Vídeos del entreno</b><small>Envía al equipo los vídeos de hoy</small></span><span class="m-sig">${ico('sig')}</span></button>
         <section>${secTit('puntuar', 'Vídeos por puntuar', `<span class="pill">${pend.length}</span>`)}${pend.length ? await listaEntrenos(pend, true) : vacio('No hay vídeos pendientes.')}</section>
         <section>${secTit('ausencia', 'Ausencias avisadas', `<span class="pill">${ausP.length}</span>`)}${ausP.length ? ausP.map(a => ausHTML(a, true, nomG(a.gimnasta))).join('') : vacio('Nadie ha avisado de que falta.')}</section>
         ${wAlert.length ? `<section>${secTit('corazon', 'Wellness para vigilar', `<span class="pill alerta">${wAlert.length}</span>`)}<ul class="lista">${wAlert.map(r => `<li><button class="fila-btn" data-act="verEntreno" data-id="${r.id}"><span><b>${esc(nomG(r.gimnasta))} · ${esc(fmtF(r.datos.fecha))}</b><small>${wellResumen(r.datos.wellness)}</small></span></button></li>`).join('')}</ul></section>` : ''}
         <section class="sec-lesion">${secTit('lesion', 'Lesiones activas', `<span class="pill">${activas.length}</span>`)}${activas.length ? `<ul class="lista">${activas.map(l => `<li><button class="fila-btn" data-act="verGimnasta" data-id="${l.gimnasta}" data-tab="lesiones"><span><b>${esc(gs.find(g => g.id === l.gimnasta)?.nombre || '—')}</b><small>${esc(l.datos.tipo)} · ${esc(l.datos.zona)} · ${l.datos.intensidad}/10</small></span></button></li>`).join('')}</ul>` : vacio('Nadie tiene lesiones activas.')}</section>
+        ${resumen}
         <section class="tablon">${secTit('aviso', 'Avisos', '<button class="mini" data-act="tab" data-v="calendario">Nuevo aviso</button>')}${avisosR.map(avisoHTML).join('') || vacio('Sin avisos.')}</section>
         <p class="pie">${gs.length} gimnastas en el equipo.</p>`;
     }
@@ -429,7 +520,7 @@
       ${!S.perfil.datos?.foto ? `<div class="tarjeta instalar"><b>Pon tu foto de perfil</b><p>Así tu entrenador/a te reconoce más fácilmente.</p><button class="mini" data-act="ir" data-v="perfil">Añadir foto</button></div>` : ''}
       ${activa ? `<div class="tarjeta aviso-err"><b>Tienes una lesión activa</b><p>${esc(activa.datos.zona)} · ${activa.datos.intensidad}/10. Avísala a tu entrenador/a.</p><button class="mini" data-act="ir" data-v="lesiones">Ver</button></div>` : ''}
       ${await tarjetaClasif()}
-      <section>${secTit('objetivo', 'Para hoy y esta semana', '<button class="mini" data-act="tab" data-v="objetivos">Todos</button>')}${hoyObj.length ? `<ul class="checks">${hoyObj.map(objetivoItem).join('')}</ul>` : vacio('Sin objetivos para hoy.')}</section>
+      <section>${secTit('objetivo', 'Para hoy y esta semana', '<button class="mini" data-act="tab" data-v="objetivos">Todos</button>')}${hoyObj.length ? `<ul class="checks">${hoyObj.map(objetivoItem).join('')}</ul>` : vacioIlu('objetivo', 'Sin objetivos para hoy.', '<button class="mini" data-act="tab" data-v="objetivos">Poner un objetivo</button>')}</section>
       <section class="tablon">${secTit('aviso', 'Avisos')}${avisosR.map(avisoHTML).join('') || vacio('Sin avisos.')}</section>
       <section><div class="tit"><h3>Últimos entrenos</h3></div>${await listaEntrenos(ents.slice(0, 3))}</section>`;
   };
@@ -552,7 +643,7 @@
   const wellOk = w => w && w.cansancio && w.estres;
   const wellResumen = w => w ? WELL.filter(([c]) => w[c]).map(([c, , , , , corto]) => `<span class="pill${wellMal(c, +w[c]) ? ' alerta' : ''}">${corto} ${w[c]}</span>`).join(' ') : '';
   async function formDmt(yo) {
-    const pases = (await L({ tipo: 'pases_dmt', gimnasta: yo }))[0]?.datos.actuales || {};
+    const pases = (await L({ tipo: 'pases_dmt', gimnasta: yo }))[0]?.datos.actuales || {}; S._pasesAct = pases;
     const d = S.draft.ed || (S.draft.ed = { fecha: hoy(), entradas: [], salidas: [], pases: [], notas: '', muelles: 0 });
     const filas = (k, t) => `<h3>${t}</h3>${d[k].map((x, i) => `<div class="fila elrep">${selEl(`ed.${k}.${i}.elemento`, x.elemento, 'dmt')}<input type="number" inputmode="numeric" min="0" placeholder="Rep." aria-label="Repeticiones" data-b="ed.${k}.${i}.reps" value="${esc(x.reps ?? '')}"><button type="button" class="icobtn" data-act="quitarFila" data-k="ed.${k}" data-i="${i}" aria-label="Quitar">${ico('x')}</button></div>`).join('')}
       <button type="button" class="mini" data-act="addFila" data-k="ed.${k}">+ Añadir ${t.toLowerCase().slice(0, -1)}</button>`;
@@ -588,19 +679,19 @@
     return `<form class="tarjeta" data-f="objetivo"><h2>Nuevo objetivo</h2>
       <div class="seg ancho">${Object.entries(PERIODOS).map(([k, t]) => `<button type="button" data-act="setD" data-k="ob.periodo" data-v="${k}" class="${(S.draft.ob?.periodo || 'dia') === k ? 'on' : ''}">${{ dia: 'Día', semana: 'Semana', mes: 'Mes', 'año': 'Año' }[k]}</button>`).join('')}</div>
       <label>Objetivo<input id="ob-texto" name="texto" data-b="ob.texto" value="${esc(S.draft.ob?.texto || '')}" required placeholder="Por ejemplo: 5 rutinas sin caída"></label>
-      <button class="btn">Añadir</button></form>${grupos || vacio('Aún no hay objetivos.')}`;
+      <button class="btn">Añadir</button></form>${grupos || vacioIlu('objetivo', 'Aún no tienes objetivos. Escribe el primero arriba: algo que quieras conseguir hoy o esta semana.')}`;
   };
 
   // ---------- más ----------
   V.mas = async () => {
     const items = coach()
-      ? [['clasificacion', 'Clasificación del mes'], ['objetivosEquipo', 'Objetivos del equipo'], ['prep', 'Preparación física'], ['competiciones', 'Competiciones'], ['perfil', 'Mi perfil']]
-      : [['clasificacion', 'Clasificación del mes'], ['informe', 'Mi informe del mes'], ['competiciones', 'Competiciones'], ['resultados', 'Mis resultados'], ['pendientes', 'Elementos por aprender'], ['lesiones', 'Lesiones y dolor'], ['prep', 'Preparación física'], ['perfil', 'Mi perfil']];
-    const acc = { clasificacion: 'verClasif', informe: 'verInforme' };
-    const icM = { clasificacion: 'copa', informe: 'informe', competiciones: 'calendario', resultados: 'medalla', pendientes: 'estrella', lesiones: 'tirita', prep: 'pesa', perfil: 'perfil', objetivosEquipo: 'objetivos' };
+      ? [['clasificacion', 'Clasificación'], ['objetivosEquipo', 'Objetivos del equipo'], ['prep', 'Preparación física'], ['datosClub', 'Espacio y copia de seguridad'], ['avisosMovil', 'Notificaciones'], ['perfil', 'Mi perfil'], ['guia', 'Cómo funciona la app']]
+      : [['clasificacion', 'Clasificación'], ['informe', 'Mi informe del mes'], ['competiciones', 'Competiciones'], ['resultados', 'Mis resultados y progreso'], ['pendientes', 'Elementos por aprender'], ['lesiones', 'Lesiones y dolor'], ['prep', 'Preparación física'], ['avisosMovil', 'Notificaciones'], ['perfil', 'Mi perfil'], ['guia', 'Cómo funciona la app']];
+    const acc = { clasificacion: 'verClasif', informe: 'verInforme', guia: 'verGuia' };
+    const icM = { clasificacion: 'copa', informe: 'informe', competiciones: 'calendario', resultados: 'medalla', pendientes: 'estrella', lesiones: 'tirita', prep: 'pesa', perfil: 'perfil', objetivosEquipo: 'objetivos', datosClub: 'disco', avisosMovil: 'campana', guia: 'ayuda' };
     return `<ul class="lista grande menu">${items.map(([v, t]) => `<li><button class="fila-btn" data-act="${acc[v] || 'ir'}" data-v="${v}"><span class="m-ico">${ico(icM[v] || 'sig')}</span><b>${t}</b><span class="m-sig">${ico('sig')}</span></button></li>`).join('')}</ul>
       <div class="col">${DB.modo === 'demo' ? '<button class="btn sec" data-act="cambiarUsuario">Cambiar de usuario (prueba)</button>' : '<button class="btn sec" data-act="salir">Cerrar sesión</button>'}</div>
-      <p class="pie">Versión 21 · ${DB.modo === 'demo' ? 'modo de prueba, datos solo en este dispositivo' : 'datos compartidos con el equipo'}</p>`;
+      <p class="pie">Versión 22 · ${DB.modo === 'demo' ? 'modo de prueba, datos solo en este dispositivo' : 'datos compartidos con el equipo'}</p>`;
   };
 
   // ---------- competiciones ----------
@@ -647,7 +738,7 @@
       ${diasHasta(finDe(c)) >= 0 ? `<small class="pill">${diasHasta(c.datos.fecha) <= 0 ? 'en curso' : 'faltan ' + diasHasta(c.datos.fecha) + ' días · ' + entrenosHasta(c.datos.fecha, sinE) + ' entrenos'}</small>` : ''}
       ${c.datos.notas ? `<p>${esc(c.datos.notas)}</p>` : ''}${c.datos.resultados ? `<p class="res"><b>Resultados:</b> ${esc(c.datos.resultados)}</p>` : ''}
       ${coach() ? `<div class="fila"><button class="mini" data-act="resultados" data-id="${c.id}">${c.datos.resultados ? 'Editar resultados' : 'Añadir resultados'}</button><button class="mini" data-act="editarComp" data-id="${c.id}">Editar</button><button class="mini" data-act="borrar" data-id="${c.id}">Borrar</button></div>` : ''}</div></li>`;
-    return `${calendario(comps, avisos)}<section><h3>Próximas</h3>${prox.length ? `<ul class="lista comps">${prox.map(item).join('')}</ul>` : vacio('No hay competiciones programadas.')}</section>
+    return `${calendario(comps, avisos)}<!--fin-cal--><section><h3>Próximas</h3>${prox.length ? `<ul class="lista comps">${prox.map(item).join('')}</ul>` : vacio('No hay competiciones programadas.')}</section>
       <section><h3>Recientes</h3>${pas.length ? `<ul class="lista comps">${pas.slice(0, 10).map(item).join('')}</ul>` : vacio('Aún no hay competiciones pasadas.')}</section>`;
   };
   const formCompeticion = (c = null, nueva = false) => { const d = c?.datos || {}; const edit = c && !nueva; return `<form data-f="competicion"${edit ? ` data-id="${c.id}"` : ''}>
@@ -660,17 +751,36 @@
 
   // ---------- resultados de competición ----------
   const totalRes = d => d.total != null && d.total !== '' ? +d.total : (d.pases || []).reduce((a, x) => a + (+x.nota || 0), 0);
-  function listaResultados(l, propias) {
-    if (!l.length) return vacio('Aún no hay resultados.');
+  // Notas de los entrenos puntuados: [{f, v, ap}]
+  const notasEnt = ents => ents.flatMap(r => itemsDe(r).filter(x => x.puntuacion && x.puntuacion.total != null).map(x => ({ f: r.datos.fecha || '', v: +x.puntuacion.total, ap: r.tipo === 'entreno_dmt' ? 'dmt' : 'tra' })));
+  const mediaL = l => l.length ? l.reduce((a, b) => a + b, 0) / l.length : null;
+  // Progreso de los últimos 6 meses: mejor dificultad de las rutinas completas sin caída y mejor nota de los entrenos
+  function progresoHTML(ents, g) {
+    const meses = [...Array(6)].map((_, i) => mesMas(mesDe(), i - 5)); const umb = umbralTriples(g);
+    const notas = notasEnt(ents);
+    const dTra = meses.map(m => { const vs = ents.filter(r => r.tipo === 'entreno_tra' && mesDe(r.datos.fecha) === m).flatMap(r => pasadasDe(r)).filter(x => x.tipo === 'completa' && !x.caida).map(x => EL.ddRutina(x.elementos || [], null, umb).total); return vs.length ? { f: m + '-01', v: Math.max(...vs) } : null; }).filter(Boolean);
+    const nTop = meses.map(m => { const vs = notas.filter(n => mesDe(n.f) === m).map(n => n.v); return vs.length ? { f: m + '-01', v: Math.max(...vs) } : null; }).filter(Boolean);
+    const etq = f => MESES[aFecha(f).getMonth()];
+    if (!dTra.length && !nTop.length) return `<section class="tarjeta">${secTit('estrella', 'Mi progreso')}${vacio('Cuando apuntes rutinas completas y te puntúen, verás aquí cómo mejoras mes a mes.')}</section>`;
+    return `<section class="tarjeta progreso">${secTit('estrella', 'Mi progreso', '<small>últimos 6 meses</small>')}
+      ${dTra.length ? `<h4>Mejor dificultad (rutina completa sin caída)</h4>${grafLinea(dTra, 's1', 1, etq)}` : ''}
+      ${nTop.length ? `<h4>Mejor nota en los entrenos</h4>${grafLinea(nTop, 's2', 2, etq)}` : ''}</section>`;
+  }
+  function listaResultados(l, propias, ents = []) {
+    if (!l.length) return vacioIlu('medalla', 'Aún no hay resultados de competiciones.');
+    const notas = notasEnt(ents);
     return `<ul class="lista resultados">${l.slice().sort((a, b) => (b.datos.fecha || '').localeCompare(a.datos.fecha || '')).map(r => { const d = r.datos;
       return `<li class="${d.aparato === 'dmt' ? 'dmt' : 'tra'}"><div class="res-cab"><div><b>${esc(d.competicion)}</b><small>${esc(fmtF(d.fecha))} · ${tags([d.aparato])}</small></div>
         <div class="res-num">${d.posicion ? `<span class="pos">${+d.posicion}º</span>` : ''}<span class="tot">${f3(totalRes(d))}</span></div></div>
         ${(d.pases || []).length ? `<p class="res-pases">${d.pases.map(x => `<span>${esc(x.nombre)}: <b>${f3(+x.nota || 0)}</b></span>`).join('')}</p>` : ''}
+        ${(() => { const m = mediaL(notas.filter(n => n.ap === (d.aparato || 'tra') && mesDe(n.f) === mesDe(d.fecha)).map(n => n.v)); const comp = (d.pases || []).map(x => +x.nota).filter(Boolean);
+          if (m == null) return ''; const mc = mediaL(comp); const dif = mc != null ? mc - m : null;
+          return `<p class="res-cmp">Media en los entrenos de ese mes: <b>${f2(m)}</b> por ${d.aparato === 'dmt' ? 'pase' : 'ejercicio'}${dif != null ? ` · en la competición <b class="${dif >= 0 ? 'mejor' : 'peor'}">${dif >= 0 ? '+' : ''}${f2(dif)}</b>` : ''}</p>`; })()}
         ${propias ? `<div class="fila"><button class="mini" data-act="editarRes" data-id="${r.id}">Editar</button><button class="mini" data-act="borrar" data-id="${r.id}">Borrar</button></div>` : ''}</li>`; }).join('')}</ul>`;
   }
   V.resultados = async () => {
     const yo = S.perfil.id;
-    const [l, comps] = await Promise.all([L({ tipo: 'resultado', gimnasta: yo }), L({ tipo: 'competicion' })]);
+    const [l, comps, ents] = await Promise.all([L({ tipo: 'resultado', gimnasta: yo }), L({ tipo: 'competicion' }), L({ tipo: ['entreno_tra', 'entreno_dmt'], gimnasta: yo })]);
     const d = S.draft.res || (S.draft.res = { competicion: '', fecha: hoy(), aparato: tiene('tra') ? 'tra' : 'dmt', pases: [{ nombre: 'Pase 1', nota: '' }, { nombre: 'Pase 2', nota: '' }], total: '', posicion: '' });
     const mejor = ap => { const m = l.filter(r => r.datos.aparato === ap); return m.length ? Math.max(...m.map(r => totalRes(r.datos))) : null; };
     return `<form class="tarjeta ${d.aparato}" data-f="resultado"><h2>${d.id ? 'Editar resultado' : 'Nuevo resultado'}</h2>
@@ -684,7 +794,8 @@
       <label>Puntuación total<input id="rs-tot" type="number" inputmode="decimal" step="0.001" min="0" data-b="res.total" value="${esc(d.total)}" placeholder="Vacío = suma de los pases"></label>
       <div class="fila fin">${d.id ? '<button type="button" class="btn sec" data-act="cancelarRes">Cancelar</button>' : ''}<button class="btn">${d.id ? 'Guardar cambios' : 'Guardar resultado'}</button></div></form>
       ${l.length ? `<div class="mejores">${['tra', 'dmt'].filter(ap => mejor(ap) != null).map(ap => `<div class="${ap}"><small>Mejor nota ${ap === 'dmt' ? 'DMT' : 'TRA'}</small><b>${f3(mejor(ap))}</b></div>`).join('')}</div>` : ''}
-      <section><h3>Historial</h3>${listaResultados(l, true)}</section>`;
+      ${progresoHTML(ents, S.perfil)}
+      <section><h3>Historial</h3>${listaResultados(l, true, ents)}</section>`;
   };
   // ---------- pendientes ----------
   V.pendientes = async () => {
@@ -696,13 +807,13 @@
       <label>Elemento${selEl('pe.elemento', d.elemento, disc)}</label>
       <label>Nota<input id="pe-nota" data-b="pe.nota" value="${esc(d.nota)}" placeholder="Con cinturón, con colchoneta…"></label>
       <button class="btn">Añadir</button></form>
-      <section><h3>Por practicar</h3>${l.filter(r => !r.datos.conseguido).length ? `<ul class="checks">${l.filter(r => !r.datos.conseguido).map(fila).join('')}</ul>` : vacio('Nada pendiente.')}</section>
+      <section><h3>Por practicar</h3>${l.filter(r => !r.datos.conseguido).length ? `<ul class="checks">${l.filter(r => !r.datos.conseguido).map(fila).join('')}</ul>` : vacioIlu('estrella', 'Apunta arriba los elementos nuevos que quieres aprender.')}</section>
       ${l.some(r => r.datos.conseguido) ? `<section><h3>Conseguidos</h3><ul class="checks">${l.filter(r => r.datos.conseguido).map(fila).join('')}</ul></section>` : ''}`;
   };
 
   // ---------- lesiones ----------
   function listaLesiones(l, propias) {
-    if (!l.length) return vacio('Sin registros.');
+    if (!l.length) return vacioIlu('corazon', propias ? 'Sin dolores ni lesiones apuntadas. ¡Sigue así!' : 'Sin dolores ni lesiones apuntadas.');
     return `<ul class="lista">${l.map(r => `<li class="les ${r.datos.activa ? 'activa' : ''}"><div><b>${esc(r.datos.tipo)} · ${esc(r.datos.zona)} <span class="pill ${r.datos.activa ? 'alerta' : 'ok'}">${r.datos.activa ? 'Activa' : 'Recuperada'}</span></b>
       <small>${esc(fmtF(r.datos.fecha))} · intensidad ${r.datos.intensidad}/10</small>${r.datos.descripcion ? `<p>${esc(r.datos.descripcion)}</p>` : ''}</div>
       ${propias ? `<div class="fila"><button class="mini" data-act="toggleLesion" data-id="${r.id}">${r.datos.activa ? 'Marcar recuperada' : 'Reabrir'}</button><button class="mini" data-act="borrar" data-id="${r.id}">Borrar</button></div>` : ''}</li>`).join('')}</ul>`;
@@ -735,7 +846,7 @@
       <label>Explicación<textarea id="ej-desc" name="descripcion" rows="2"></textarea></label>
       <label>Imagen (opcional)<input id="ej-img" name="imagen" type="file" accept="image/*"></label><button class="btn">Añadir ejercicio</button></form>` : '';
     return `${form}${miPlan}<div class="chips scroll"><button class="chip ${!area ? 'on' : ''}" data-act="setP" data-k="area" data-v="">Todas</button>${AREAS.map(([k, t]) => `<button class="chip ${area === k ? 'on' : ''}" data-act="setP" data-k="area" data-v="${k}">${t}</button>`).join('')}</div>
-      <div class="ejs">${lista.map(card).join('') || vacio(coach() ? 'Añade el primer ejercicio de esta zona.' : 'Tu entrenador/a aún no ha añadido ejercicios aquí.')}</div>`;
+      <div class="ejs">${lista.map(card).join('') || vacioIlu('pesa', coach() ? 'Añade el primer ejercicio de esta zona.' : 'Tu entrenador/a aún no ha añadido ejercicios aquí.')}</div>`;
   };
 
   // ---------- perfil ----------
@@ -764,25 +875,43 @@
       const l = await clasificacion(mesDe()); const i = l.findIndex(x => x.p.id === S.perfil.id); if (i < 0) return '';
       const top = l.filter(x => x.pts > 0).slice(0, 3);
       const pod = `<div class="mini-podio">${[1, 0, 2].map(j => top[j] ? `<div class="mp p${j + 1}${top[j].p.id === S.perfil.id ? ' yo' : ''}">${avatar(top[j].p)}<b>${esc(top[j].p.nombre.split(' ')[0])}</b><span class="esc">${j + 1}</span></div>` : `<div class="mp p${j + 1} libre"><span class="avatar">?</span><b>Libre</b><span class="esc">${j + 1}</span></div>`).join('')}</div>`;
-      return `<button class="tarjeta clasif-mini con-podio" data-act="verClasif"><span class="cm-cab"><span><small>Clasificación de ${esc(mesTxt(mesDe()))}</small><b>Vas ${i + 1}º · ${l[i].pts} puntos</b></span><span class="ver">Ver ›</span></span>${pod}</button>`;
+      const dif = i > 0 ? l[i - 1].pts - l[i].pts : 0;
+      const frase = i === 0 ? (l[i].pts > 0 ? '¡Vas en cabeza!' : 'Aún nadie tiene puntos este mes.') : dif > 0 ? `Te faltan ${dif} ${dif === 1 ? 'punto' : 'puntos'} para pasar al ${i}.º` : `Empatado/a con el ${i}.º`;
+      return `<button class="tarjeta clasif-mini con-podio" data-act="verClasif"><span class="cm-cab"><span><small>Clasificación de ${esc(mesTxt(mesDe()))}</small><b>Vas ${i + 1}º · ${l[i].pts} puntos</b><small class="cm-dif">${esc(frase)}</small></span><span class="ver">Ver ›</span></span>${pod}</button>`;
     } catch (e) { return ''; }
   }
-  V.clasificacion = async ({ mes = mesDe() }) => {
-    const l = await clasificacion(mes); const actual = mes === mesDe(); const pasado = mes < mesDe();
-    const conPts = l.filter(x => x.pts || x.c.completas || x.c.modificadas || x.c.objetivos || x.c.muelles);
-    const podio = conPts.slice(0, 3);
-    const det = c => [c.completas && `${c.completas} ${c.completas === 1 ? 'completo' : 'completos'}`, c.modificadas && `${c.modificadas} ${c.modificadas === 1 ? 'modificado' : 'modificados'}`, c.objetivos && `${c.objetivos} ${c.objetivos === 1 ? 'objetivo' : 'objetivos'}`, c.muelles && `${c.muelles} ${c.muelles === 1 ? 'muelle' : 'muelles'}`].filter(Boolean).join(' · ') || 'Sin puntos aún';
-    return `<div class="mes-nav"><button class="icobtn" data-act="verClasif" data-mes="${mesMas(mes, -1)}" aria-label="Mes anterior">‹</button><h2>${esc(mesTxt(mes))}</h2>${actual ? '<span></span>' : `<button class="icobtn" data-act="verClasif" data-mes="${mesMas(mes, 1)}" aria-label="Mes siguiente">›</button>`}</div>
-      ${pasado && podio[0] ? `<div class="tarjeta ganador">${avatar(podio[0].p, 'grande')}<div><small>Ganador/a de ${esc(mesTxt(mes))}</small><h2>🏆 ${esc(podio[0].p.nombre)}</h2><p>${podio[0].pts} puntos</p></div></div>` : ''}
-      ${actual ? `<p class="ayuda">La clasificación se cierra el ${esc(fmtF(finMes(mes)))}. Quien tenga más puntos ese día gana el mes.</p>` : ''}
-      ${podio.length ? `<div class="podio">${[1, 0, 2].map(i => podio[i] ? `<div class="pod p${i + 1}">${avatar(podio[i].p)}<b>${esc(podio[i].p.nombre.split(' ')[0])}</b><span class="esc">${i + 1}º</span><small>${podio[i].pts} pts</small></div>` : '<div></div>').join('')}</div>` : ''}
-      <ol class="clasif">${l.map((x, i) => `<li class="${x.p.id === S.perfil.id ? 'yo' : ''}"><span class="n">${i + 1}</span>${avatar(x.p)}<span class="nom"><b>${esc(x.p.nombre)}</b><small>${esc(det(x.c))}</small></span><span class="pts${x.pts < 0 ? ' neg' : ''}">${x.pts}</span></li>`).join('')}</ol>
-      <section class="tarjeta reglas"><h3>Cómo se ganan puntos</h3><ul>
-        <li><b>+${PUNTOS.completa}</b> ejercicio completo sin caída y sin modificar</li>
+  const detClasif = c => [c.completas && `${c.completas} ${c.completas === 1 ? 'completo' : 'completos'}`, c.modificadas && `${c.modificadas} ${c.modificadas === 1 ? 'modificado' : 'modificados'}`,
+    (c.dmt || c.dmtMod) && `${c.dmt + c.dmtMod} ${c.dmt + c.dmtMod === 1 ? 'pase DMT' : 'pases DMT'}`, c.objetivos && `${c.objetivos} ${c.objetivos === 1 ? 'objetivo' : 'objetivos'}`, c.muelles && `${c.muelles} ${c.muelles === 1 ? 'muelle' : 'muelles'}`].filter(Boolean).join(' · ') || 'Sin puntos aún';
+  const tieneAlgo = x => x.pts || x.c.completas || x.c.modificadas || x.c.dmt || x.c.dmtMod || x.c.objetivos || x.c.muelles;
+  const listaClasif = l => `<ol class="clasif">${l.map((x, i) => `<li class="${x.p.id === S.perfil.id ? 'yo' : ''}"><span class="n">${i + 1}</span>${avatar(x.p)}<span class="nom"><b>${esc(x.p.nombre)}</b><small>${esc(detClasif(x.c))}</small></span><span class="pts${x.pts < 0 ? ' neg' : ''}">${x.pts}</span></li>`).join('')}</ol>`;
+  const podioHTML = podio => podio.length ? `<div class="podio">${[1, 0, 2].map(i => podio[i] ? `<div class="pod p${i + 1}">${avatar(podio[i].p)}<b>${esc(podio[i].p.nombre.split(' ')[0])}</b><span class="esc">${i + 1}º</span><small>${podio[i].pts} pts</small></div>` : '<div></div>').join('')}</div>` : '';
+  V.clasificacion = async ({ mes = mesDe(), modo = 'mes', anio }) => {
+    const seg = `<div class="seg ancho"><button data-act="verClasif" data-mes="${mes}" class="${modo !== 'temporada' ? 'on' : ''}">Mes</button><button data-act="verTemporada" data-anio="${anio || mes.slice(0, 4)}" class="${modo === 'temporada' ? 'on' : ''}">Temporada</button></div>`;
+    const reglas = `<section class="tarjeta reglas"><h3>Cómo se ganan puntos</h3><ul>
+        <li><b>+${PUNTOS.completa}</b> ejercicio completo de trampolín sin caída y sin modificar</li>
         <li><b>+${PUNTOS.modificada}</b> ejercicio completo sin caída con algún elemento cambiado</li>
+        <li><b>+${PUNTOS.dmt}</b> pase completo de DMT igual a tus pases actuales</li>
+        <li><b>+${PUNTOS.dmtMod}</b> pase completo de DMT distinto de tus pases actuales</li>
         <li><b>+${PUNTOS.objetivo}</b> objetivo cumplido</li>
         <li><b>${PUNTOS.muelle}</b> cada muelle roto</li></ul>
         <p class="ayuda">Es solo para pasarlo bien. Faltar o estar lesionado/a no resta puntos.</p></section>`;
+    if (modo === 'temporada') {
+      const y = +(anio || mes.slice(0, 4)); const actual = y === +hoy().slice(0, 4);
+      const ultMes = actual ? +hoy().slice(5, 7) : 12;
+      const meses = [...Array(ultMes)].map((_, i) => `${y}-${pad(i + 1)}`);
+      const [l, porMes] = await Promise.all([clasificacion(null, `${y}-01-01`, `${y}-12-31`), Promise.all(meses.map(m => clasificacion(m).catch(() => [])))]);
+      const ganadores = meses.map((m, i) => ({ m, g: (porMes[i] || []).find(x => x.pts > 0) })).reverse();
+      return `${seg}<div class="mes-nav"><button class="icobtn" data-act="verTemporada" data-anio="${y - 1}" aria-label="Año anterior">‹</button><h2>Temporada ${y}</h2>${actual ? '<span></span>' : `<button class="icobtn" data-act="verTemporada" data-anio="${y + 1}" aria-label="Año siguiente">›</button>`}</div>
+        <p class="ayuda">Suma los puntos de todos los meses de ${y}, de enero a diciembre.</p>
+        ${podioHTML(l.filter(tieneAlgo).slice(0, 3))}${listaClasif(l)}
+        <section class="tarjeta"><h3>Ganadores de cada mes</h3><ul class="lista ganadores">${ganadores.map(({ m, g }) => `<li><span>${esc(mesTxt(m))}${m === mesDe() ? ' <small class="pill">en juego</small>' : ''}</span>${g ? `<span class="gan">${avatar(g.p)}<b>${esc(g.p.nombre)}</b><small>${g.pts} pts</small></span>` : '<small>Sin puntos</small>'}</li>`).join('')}</ul></section>${reglas}`;
+    }
+    const l = await clasificacion(mes); const actual = mes === mesDe(); const pasado = mes < mesDe();
+    const podio = l.filter(tieneAlgo).slice(0, 3);
+    return `${seg}<div class="mes-nav"><button class="icobtn" data-act="verClasif" data-mes="${mesMas(mes, -1)}" aria-label="Mes anterior">‹</button><h2>${esc(mesTxt(mes))}</h2>${actual ? '<span></span>' : `<button class="icobtn" data-act="verClasif" data-mes="${mesMas(mes, 1)}" aria-label="Mes siguiente">›</button>`}</div>
+      ${pasado && podio[0] ? `<div class="tarjeta ganador">${avatar(podio[0].p, 'grande')}<div><small>Ganador/a de ${esc(mesTxt(mes))}</small><h2>🏆 ${esc(podio[0].p.nombre)}</h2><p>${podio[0].pts} puntos</p></div></div>` : ''}
+      ${actual ? `<p class="ayuda">La clasificación se cierra el ${esc(fmtF(finMes(mes)))}. Quien tenga más puntos ese día gana el mes.</p>` : ''}
+      ${podioHTML(podio)}${listaClasif(l)}${reglas}`;
   };
 
   // ================= INFORME MENSUAL =================
@@ -799,7 +928,7 @@
     return g + `</svg><p class="leyenda">${series.map(s => `<span class="${s.c}">${esc(s.n)}</span>`).join('')}</p>`;
   }
   // Línea de evolución (fecha → valor)
-  function grafLinea(pts, cls, dec = 2) {
+  function grafLinea(pts, cls, dec = 2, etq = null) {
     if (!pts.length) return vacio('Sin datos este mes.');
     const W = 320, H = 130, pad = 30; const vs = pts.map(p => p.v); let lo = Math.min(...vs), hi = Math.max(...vs); if (hi - lo < 0.5) { lo -= 0.5; hi += 0.5; }
     const X = i => pad + (pts.length === 1 ? (W - pad) / 2 : i * (W - pad - 10) / (pts.length - 1)); const Y = v => H - 8 - (v - lo) / (hi - lo) * (H - 24);
@@ -807,7 +936,8 @@
     [lo, (lo + hi) / 2, hi].forEach(v => { g += `<line x1="${pad}" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/><text x="${pad - 4}" y="${Y(v) + 4}" class="ge">${v.toFixed(1)}</text>`; });
     g += `<polyline points="${pts.map((p, i) => X(i) + ',' + Y(p.v)).join(' ')}" class="gline ${cls}"/>`;
     pts.forEach((p, i) => { g += `<circle cx="${X(i)}" cy="${Y(p.v)}" r="4" class="gp ${cls}"/>`; });
-    g += `<text x="${X(0)}" y="${H + 16}" class="gx">${esc(p0(pts[0].f))}</text>${pts.length > 1 ? `<text x="${X(pts.length - 1)}" y="${H + 16}" class="gx">${esc(p0(pts[pts.length - 1].f))}</text>` : ''}`;
+    if (etq) pts.forEach((p, i) => { g += `<text x="${X(i)}" y="${H + 16}" class="gx">${esc(etq(p.f))}</text><text x="${X(i)}" y="${Y(p.v) - 8}" class="gv">${p.v.toFixed(dec)}</text>`; });
+    else g += `<text x="${X(0)}" y="${H + 16}" class="gx">${esc(p0(pts[0].f))}</text>${pts.length > 1 ? `<text x="${X(pts.length - 1)}" y="${H + 16}" class="gx">${esc(p0(pts[pts.length - 1].f))}</text>` : ''}`;
     return g + '</svg>';
   }
   const p0 = f => { const d = aFecha(f); return `${d.getDate()}/${d.getMonth() + 1}`; };
@@ -870,7 +1000,7 @@
   // ================= VISTAS DEL ENTRENADOR =================
   V.equipo = async () => {
     const [gs, les, ents] = await Promise.all([gimnastas(), L({ tipo: 'lesion' }), L({ tipo: ['entreno_tra', 'entreno_dmt'] })]);
-    if (!gs.length) return vacio('Aún no hay gimnastas. Comparte el enlace de la app con el equipo.');
+    if (!gs.length) return vacioIlu('tra', 'Aún no hay gimnastas. Comparte el enlace de la app con el equipo.');
     return `${gs.length > 8 ? `<label class="buscar"><span class="sr">Buscar gimnasta</span><input type="search" data-filtro=".equipo .gim" placeholder="Buscar por nombre" autocomplete="off"></label>` : ''}
       <div class="equipo">${gs.map(g => {
       const lesA = les.some(x => x.gimnasta === g.id && x.datos.activa); const pend = ents.some(e => e.gimnasta === g.id && porPuntuar(e));
@@ -906,7 +1036,8 @@
         <input id="oc-txt" name="texto" required placeholder="Objetivo"><button class="btn">Añadir</button></form>
         ${Object.entries(PERIODOS).map(([k, t]) => { const l = obj.filter(o => o.datos.periodo === k); return l.length ? `<h3>${t}</h3><ul class="checks">${l.map(o => { const h = o.autor === id ? o.datos.hecho : hechos[o.id]; return `<li class="${h ? 'hecho' : ''}"><span>${h ? '✓ ' : ''}${esc(o.datos.texto)} <small class="pill">${o.autor === id ? 'suyo' : o.gimnasta ? 'tuyo' : 'equipo'}</small></span>${o.autor !== id ? `<button class="mini" data-act="borrar" data-id="${o.id}">Borrar</button>` : ''}</li>`; }).join('')}</ul>` : ''; }).join('')}`;
     } else if (tab === 'resultados') {
-      body = listaResultados(await L({ tipo: 'resultado', gimnasta: id }), false);
+      const [res, ents] = await Promise.all([L({ tipo: 'resultado', gimnasta: id }), L({ tipo: ['entreno_tra', 'entreno_dmt'], gimnasta: id })]);
+      body = progresoHTML(ents, g).replace('Mi progreso', 'Progreso') + listaResultados(res, false, ents);
     } else if (tab === 'wellness') {
       const ents = (await L({ tipo: ['entreno_tra', 'entreno_dmt'], gimnasta: id })).filter(r => r.datos.wellness).sort((a, b) => (b.datos.fecha || '').localeCompare(a.datos.fecha || ''));
       const media = c => { const v = ents.slice(0, 7).map(r => +r.datos.wellness[c]).filter(Boolean); return v.length ? v.reduce((a, x) => a + x, 0) / v.length : null; };
@@ -954,12 +1085,13 @@
       <label>Día al que se refiere<input id="av-fecha" name="fecha" type="date" value="${esc(d.fecha || hoy())}"></label>
       <label>Detalles<textarea id="av-txt" name="texto" rows="2">${esc(d.texto || '')}</textarea></label>
       ${a ? `<div class="fila fin"><button type="button" class="btn sec" data-act="cerrar">Cancelar</button><button class="btn">Guardar cambios</button></div>` : '<button class="btn">Publicar aviso</button>'}</form>`; };
+  // Calendario del entrenador: el calendario de competiciones directamente, y debajo los avisos
   V.calendario = async () => {
     const avisos = (await L({ tipo: 'aviso' })).slice().sort((a, b) => (b.datos.fecha || '').localeCompare(a.datos.fecha || ''));
     const form = formAviso();
-    return `${desplegable('avisos', `Avisos <span class="pill">${avisos.length}</span>`,
-      desplegable('nuevoAviso', 'Nuevo aviso', form) + desplegable('publicados', 'Avisos publicados', avisos.map(avisoHTML).join('') || vacio('Sin avisos.'), true))}
-      <button class="despl-btn" data-act="ir" data-v="competiciones">Competiciones</button>`;
+    const [cal, resto] = (await V.competiciones()).split('<!--fin-cal-->');
+    return `${cal}${desplegable('avisos', `Avisos <span class="pill">${avisos.length}</span>`,
+      desplegable('nuevoAviso', 'Nuevo aviso', form) + desplegable('publicados', 'Avisos publicados', avisos.map(avisoHTML).join('') || vacio('Sin avisos.'), true))}${resto}`;
   };
 
   // ---------- Vídeos del entreno: el entrenador los sube y cada gimnasta descarga los suyos ----------
@@ -991,26 +1123,129 @@
   }
   const horaDe = ms => new Date(ms).toTimeString().slice(0, 5);
   const ordenVE = l => l.slice().sort((a, b) => (a.datos.hora || '').localeCompare(b.datos.hora || '') || (a.creado || '').localeCompare(b.creado || ''));
-  const miniVE = (r, i, extra = '') => `<span class="ve-v">${r.datos.mini ? `<img src="${esc(r.datos.mini)}" alt="">` : `<span class="ve-sin">${ico('play')}</span>`}<span class="ve-n">${i + 1}</span>${r.datos.hora ? `<span class="ve-hora">${esc(r.datos.hora)}${r.datos.dur ? ` · ${r.datos.dur} s` : ''}</span>` : ''}${extra}</span>`;
+  // Nombres de quienes han dicho «Es mío» en un vídeo
+  const duenosVE = (r, ps) => (r.datos.de || []).map(id => (ps.find(p => p.id === id)?.nombre || '').split(' ')[0]).filter(Boolean);
+  const miniVE = (r, i, extra = '', ps = []) => { const de = duenosVE(r, ps); const mio = (r.datos.de || []).includes(S.perfil?.id);
+    return `<span class="ve-v${de.length ? ' con-dueno' : ''}">${r.datos.mini ? `<img src="${esc(r.datos.mini)}" alt="">` : `<span class="ve-sin">${ico('play')}</span>`}<span class="ve-n">${i + 1}</span>
+      ${de.length ? `<span class="ve-de${mio ? ' mio' : ''}">${mio ? '✓ Tuyo' : esc(de.join(', '))}</span>` : ''}${r.datos.hora ? `<span class="ve-hora"><b>${esc(r.datos.hora)}</b>${r.datos.dur ? ` · ${r.datos.dur} s` : ''}</span>` : ''}${extra}</span>`; };
   V.videosEntreno = async () => {
     const ve = S.draft.ve || [];
-    const hoyL = ordenVE((await L({ tipo: 'video_entreno' })).filter(r => r.datos.fecha === hoy()));
+    const [hoyL, ps] = await Promise.all([L({ tipo: 'video_entreno' }).then(l => ordenVE(l.filter(r => r.datos.fecha === hoy()))), P()]);
     return `<section class="tarjeta"><div class="tit sec-ilu">${ilu('video')}<h2>Vídeos del entreno</h2></div>
       <p class="ayuda">Elige todos los vídeos de hoy y pulsa Enviar. Todo el equipo los verá en Inicio y cada gimnasta guardará los suyos en su móvil. <b>Se borran solos al día siguiente.</b></p>
       <label class="subir-video">Elegir vídeos de la galería<input type="file" accept="video/*" multiple data-vids="1"></label>
       ${ve.length ? `<div class="ve-grid">${ve.map((v, i) => `<span class="ve-v"><video src="${esc(v.url)}#t=0.5" muted playsinline preload="metadata"></video><span class="ve-n">${i + 1}</span><span class="ve-hora">${horaDe(v.file.lastModified || Date.now())}</span><button type="button" class="ve-x" data-act="veQuitar" data-i="${i}" aria-label="Quitar vídeo ${i + 1}">×</button></span>`).join('')}</div>
         <button type="button" class="btn" data-act="veSubir">Enviar ${ve.length} ${ve.length === 1 ? 'vídeo' : 'vídeos'} al equipo</button>` : ''}</section>
-      <section><div class="tit"><h3>Enviados hoy</h3><span class="pill">${hoyL.length}</span></div>${hoyL.length ? `<div class="ve-grid">${hoyL.map((r, i) => miniVE(r, i, `<button type="button" class="ve-x" data-act="veBorrar" data-id="${r.id}" aria-label="Borrar vídeo ${i + 1}">×</button>`)).join('')}</div>` : vacio('Aún no has enviado vídeos hoy.')}</section>`;
+      <section><div class="tit"><h3>Enviados hoy</h3><span class="pill">${hoyL.length}</span></div>${hoyL.length ? `<p class="ayuda">${hoyL.filter(r => (r.datos.de || []).length).length} de ${hoyL.length} ya tienen dueño.</p><div class="ve-grid">${hoyL.map((r, i) => miniVE(r, i, `<button type="button" class="ve-x" data-act="veBorrar" data-id="${r.id}" aria-label="Borrar vídeo ${i + 1}">×</button>`, ps)).join('')}</div>` : vacioIlu('video', 'Aún no has enviado vídeos hoy.')}</section>`;
   };
   async function tarjetaVideosEntreno() {
-    let l = [];
-    try { l = ordenVE((await L({ tipo: 'video_entreno' })).filter(r => r.datos.fecha === hoy())); } catch (e) { }
+    let l = [], ps = [];
+    try { [l, ps] = await Promise.all([L({ tipo: 'video_entreno' }).then(x => ordenVE(x.filter(r => r.datos.fecha === hoy()))), P()]); } catch (e) { }
     const guard = window.DB_LS.get('ve-guardados') || [];
+    const sinDueno = l.filter(r => !(r.datos.de || []).length || (r.datos.de || []).includes(S.perfil.id));
+    const ver = S.veTodos || sinDueno.length === l.length ? l : sinDueno;
+    const extra = r => !(r.datos.de || []).length && guard.includes(r.id) ? '<span class="ve-ok">✓ Guardado</span>' : '';
     return `<section class="tarjeta ve-mios">${secTit('video', 'Vídeos del entreno de hoy', `<span class="pill">${l.length}</span>`)}
-      ${l.length ? `<p class="ayuda">Toca tus vídeos para verlos y guardarlos en tu móvil. Mañana se borran de la app.</p>
-        <div class="ve-grid">${l.map((r, i) => `<button type="button" class="ve-b" data-act="veAbrir" data-id="${r.id}" data-i="${i}">${miniVE(r, i, guard.includes(r.id) ? '<span class="ve-ok">✓ Guardado</span>' : '')}</button>`).join('')}</div>`
-        : vacio('Cuando tu entrenador/a suba los vídeos de hoy, aparecerán aquí.')}</section>`;
+      ${l.length ? `<p class="ayuda">Mira la hora y la imagen para encontrar los tuyos. Al guardarlos pulsa «Es mío»: así los demás saben que ya tienen dueño. Mañana se borran de la app.</p>
+        ${sinDueno.length !== l.length ? `<div class="seg ancho"><button type="button" data-act="veFiltro" data-v="" class="${!S.veTodos ? 'on' : ''}">Sin dueño (${sinDueno.length})</button><button type="button" data-act="veFiltro" data-v="1" class="${S.veTodos ? 'on' : ''}">Todos (${l.length})</button></div>` : ''}
+        ${ver.length ? `<div class="ve-grid">${ver.map(r => { const i = l.indexOf(r); return `<button type="button" class="ve-b" data-act="veAbrir" data-id="${r.id}" data-i="${i}">${miniVE(r, i, extra(r), ps)}</button>`; }).join('')}</div>` : vacio('Todos los vídeos de hoy ya tienen dueño.')}`
+        : vacioIlu('video', 'Cuando tu entrenador/a suba los vídeos de hoy, aparecerán aquí.')}</section>`;
   }
+
+  // ---------- Espacio y copia de seguridad (entrenador) ----------
+  const LIMITE_GRATIS = 1024 ** 3; // 1 GB de almacenamiento en el plan gratis de Supabase
+  const hace = n => fechaTxt(new Date(Date.now() - n * 864e5));
+  async function videosViejos() {
+    const ents = await L({ tipo: ['entreno_tra', 'entreno_dmt'] });
+    return ents.filter(r => (r.datos.fecha || '') < hace(30)).map(r => ({ r, n: itemsDe(r).filter(x => x.video && !x.puntuacion).length })).filter(x => x.n);
+  }
+  V.datosClub = async () => {
+    let uso = null; try { uso = await DB.usoVideos(); } catch (e) { console.warn(e); }
+    const viejos = await videosViejos(); const nViejos = viejos.reduce((a, x) => a + x.n, 0);
+    const ult = window.DB_LS.get('ultima-copia');
+    const pc = uso ? Math.min(100, uso.bytes / LIMITE_GRATIS * 100) : 0;
+    return `<section class="tarjeta">${secTit('video', 'Espacio de los vídeos')}
+      ${uso ? `<p><b>${MB(uso.bytes)}</b> de 1 GB · ${uso.n} ${uso.n === 1 ? 'vídeo' : 'vídeos'}${uso.aprox ? ' (aproximado)' : ''}</p>
+        <div class="barra grande uso"><i class="${pc > 80 ? 'mal' : ''}" style="width:${Math.max(2, pc)}%"></i></div>
+        <p class="ayuda">${pc > 80 ? '<b>Queda poco espacio.</b> Puntúa o borra vídeos para liberar sitio.' : 'El plan gratis permite 1 GB. Los vídeos se borran al puntuarlos y los del entreno al día siguiente.'}</p>` : '<p class="ayuda">No se ha podido calcular el espacio ahora mismo.</p>'}
+      <h3>Vídeos sin puntuar de hace más de 30 días</h3>
+      ${nViejos ? `<p>${nViejos} ${nViejos === 1 ? 'vídeo' : 'vídeos'} en ${viejos.length} ${viejos.length === 1 ? 'entreno' : 'entrenos'}. Se borra solo el vídeo; el entreno y sus datos se quedan.</p>
+        <button class="btn sec" data-act="borrarViejos">Borrar ${nViejos === 1 ? 'ese vídeo' : 'esos ' + nViejos + ' vídeos'}</button>` : vacio('No hay vídeos viejos sin puntuar.')}</section>
+      <section class="tarjeta">${secTit('copia', 'Copia de seguridad')}
+      <p>Descarga en un archivo todos los datos del club: perfiles, entrenos, rutinas, notas, objetivos, asistencia, competiciones y avisos. Los vídeos no van en la copia.</p>
+      <p class="ayuda">${ult ? `Última copia en este dispositivo: <b>${esc(fmtF(ult))}</b>.` : 'Aún no has hecho ninguna copia en este dispositivo.'} Haz una al mes y guárdala en tu ordenador o en la nube.</p>
+      <button class="btn" data-act="copia">Descargar copia de seguridad</button></section>`;
+  };
+  A.borrarViejos = async () => {
+    const viejos = await videosViejos(); const n = viejos.reduce((a, x) => a + x.n, 0); if (!n) return;
+    if (!(await confirmar(`¿Borrar ${n} ${n === 1 ? 'vídeo' : 'vídeos'} sin puntuar de hace más de 30 días? Los entrenos no se borran.`, 'Sí, borrar vídeos'))) return;
+    await guardando(async () => {
+      for (const { r } of viejos) {
+        const campo = r.tipo === 'entreno_tra' ? 'pasadas' : 'pases';
+        const l = JSON.parse(JSON.stringify(itemsDe(r)));
+        for (const x of l) if (x.video && !x.puntuacion) { try { await DB.borrarVideo(x.video); } catch (e) { console.warn(e); } x.video = null; x.videoCaducado = true; }
+        await DB.actualizar(r.id, { ...r.datos, [campo]: l });
+      }
+    }, 'Vídeos viejos borrados');
+  };
+  A.copia = async () => {
+    try {
+      toast('Preparando la copia…');
+      const [perfiles, registros] = await Promise.all([DB.perfiles(), DB.todo()]);
+      const datos = { app: 'Entrenos CGAV', version: 22, fecha: new Date().toISOString(), perfiles, registros };
+      const file = new File([JSON.stringify(datos)], `copia-CGAV-${hoy()}.json`, { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      window.DB_LS.set('ultima-copia', hoy()); toast(`Copia descargada: ${registros.length} registros ✓`);
+    } catch (e) { console.error(e); toast(errorMsg(e)); }
+  };
+
+  // ---------- Notificaciones en el móvil ----------
+  const pushPosible = () => DB.modo !== 'demo' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const esIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const instalada = () => navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  async function miSuscripcion() { try { const reg = await navigator.serviceWorker.getRegistration(); return reg ? await reg.pushManager.getSubscription() : null; } catch (e) { return null; } }
+  const b64aBytes = b => { const p = '='.repeat((4 - b.length % 4) % 4); const r = atob((b + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(r, c => c.charCodeAt(0)); };
+  V.avisosMovil = async () => {
+    const qu = coach() ? 'cuando un gimnasta avise de que falta' : 'cuando tu entrenador/a suba los vídeos del entreno, publique un aviso o una competición, te ponga un objetivo o puntúe tu entreno';
+    let cuerpo;
+    if (DB.modo === 'demo') cuerpo = '<p class="ayuda">En el modo de prueba no hay notificaciones.</p>';
+    else if (esIOS() && !instalada()) cuerpo = `<p>En iPhone y iPad solo llegan si la app está instalada.</p><p class="ayuda">En Safari pulsa Compartir y luego <b>Añadir a pantalla de inicio</b>. Después abre la app desde el icono y vuelve aquí.</p>`;
+    else if (!pushPosible()) cuerpo = '<p class="ayuda">Este navegador no admite notificaciones. En Android usa Chrome; en iPhone, la app instalada desde Safari.</p>';
+    else if (Notification.permission === 'denied') cuerpo = '<p>Las notificaciones están bloqueadas para esta app.</p><p class="ayuda">Actívalas en los ajustes del móvil (Notificaciones) y vuelve aquí.</p>';
+    else { const sub = await miSuscripcion();
+      cuerpo = sub ? `<p><b>✓ Activadas en este móvil.</b></p><button class="btn sec" data-act="pushOff">Desactivar</button>` : `<button class="btn" data-act="pushOn">Activar notificaciones</button>`; }
+    return `<section class="tarjeta">${secTit('campana', 'Notificaciones')}<p>Te avisamos ${qu}${coach() ? '.' : '.'}</p>${cuerpo}</section>`;
+  };
+  A.pushOn = async () => {
+    try {
+      if ((await Notification.requestPermission()) !== 'granted') { render(); return toast('No has dado permiso para las notificaciones'); }
+      const reg = await navigator.serviceWorker.ready; const clave = await DB.clavePush();
+      if (!clave) throw new Error('sin clave');
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64aBytes(clave) });
+      await DB.guardarPush(sub.toJSON()); window.DB_LS.set('push-visto', true); toast('Notificaciones activadas ✓');
+    } catch (e) { console.error(e); toast(/sin clave|FunctionsFetchError|FunctionsHttpError|Failed to send|relation|push_subs/i.test(String(e?.message || e) + (e?.name || '')) ? 'Falta preparar las notificaciones en Supabase (pasos de la versión 22).' : 'No se han podido activar: ' + errorMsg(e)); }
+  };
+  A.pushOff = async () => { const sub = await miSuscripcion(); if (sub) { try { await DB.quitarPush(sub.endpoint); } catch (e) { } await sub.unsubscribe(); } toast('Notificaciones desactivadas'); };
+  A.pushVisto = () => { window.DB_LS.set('push-visto', true); render(); };
+
+  // ---------- Guía del primer uso ----------
+  const GUIA = {
+    gimnasta: [['tra', 'Apunta cada entreno', 'En <b>Entreno</b> añade las pasadas que haces (por partes, completas, esqueletos…) y al final rellena el Wellness. Tu entrenador/a lo ve todo.'],
+      ['objetivo', 'Tu rutina y tus objetivos', 'En <b>Rutina</b> apunta tus 10 elementos y la app calcula la dificultad. En <b>Objetivos</b> pon metas para el día, la semana o el año.'],
+      ['video', 'Vídeos del entreno', 'En <b>Inicio</b> salen los vídeos que sube tu entrenador/a. Busca los tuyos por la hora y pulsa <b>Es mío</b> para guardarlos en el móvil.'],
+      ['medalla', 'Clasificación del club', 'Ganas puntos con ejercicios completos, pases de DMT y objetivos cumplidos. Los muelles rotos restan. Cada mes hay ganador.']],
+    entrenador: [['puntuar', 'Puntúa los vídeos', 'En <b>Inicio</b> salen los entrenos con vídeo por puntuar. Al guardar la nota el vídeo se borra para no llenar el espacio gratis.'],
+      ['video', 'Vídeos del entreno', 'Pulsa <b>Vídeos del entreno</b>, elige todos los del día y envíalos. Cada gimnasta guarda los suyos y al día siguiente se borran solos.'],
+      ['ausencia', 'Asistencia y equipo', 'En <b>Asistencia</b> pasa lista (presente, tarde o falta). En <b>Equipo</b> ves la rutina, entrenos, wellness y lesiones de cada gimnasta.'],
+      ['aviso', 'Calendario, avisos y copias', 'En <b>Calendario</b> pulsa un día para añadir una competición y publica avisos. En <b>Más</b> haz una copia de seguridad cada mes.']],
+  };
+  const guiaModal = () => { const l = GUIA[coach() ? 'entrenador' : 'gimnasta']; const i = Math.min(S.guia || 0, l.length - 1); const [n, t, txt] = l[i];
+    return `<div class="guia"><button type="button" class="icobtn guia-x" data-act="cerrar" aria-label="Cerrar">${ico('x')}</button>${ilu(n)}<small>${i + 1} de ${l.length}</small><h2>${t}</h2><p>${txt}</p>
+      <div class="puntos">${l.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</div>
+      <div class="fila fin">${i ? '<button class="btn sec" data-act="guiaPaso" data-v="-1">Atrás</button>' : '<button class="btn sec" data-act="guiaFin">Saltar</button>'}${i < l.length - 1 ? '<button class="btn" data-act="guiaPaso" data-v="1">Siguiente</button>' : '<button class="btn" data-act="guiaFin">¡Empezar!</button>'}</div></div>`; };
+  A.verGuia = () => { S.guia = 0; abrir(async () => guiaModal(), 'guia-hoja'); };
+  A.guiaPaso = d => { S.guia = (S.guia || 0) + +d.v; render(); };
+  A.guiaFin = () => { window.DB_LS.set('guia-' + (coach() ? 'entrenador' : 'gimnasta'), true); S.modal = null; render(); };
 
   V.objetivosEquipo = async () => {
     const [obj, gs] = await Promise.all([L({ tipo: 'objetivo' }), gimnastas()]);
@@ -1181,8 +1416,8 @@
   }
 
   // ================= ACCIONES =================
-  const A = {};
-  const guardando = async (fn, msg) => { try { await fn(); limpiar(); if (msg) toast(msg); else render(); } catch (e) { console.error(e); toast(errorMsg(e)); } };
+  const guardando = async (fn, msg) => { S._encolado = false; try { await fn(); limpiar(); if (S._encolado) { S._encolado = false; toast('Sin conexión: guardado en el móvil. Se enviará solo al volver la red.'); } else if (msg) toast(msg); else render(); } catch (e) { console.error(e); toast(errorMsg(e)); } };
+  A.enviarCola = () => { if (!navigator.onLine) return toast('Sigues sin conexión'); enviarCola(); };
   A.tab = d => { S.hist = []; ir(d.v, {}, false); };
   A.ir = d => ir(d.v);
   A.atras = () => atras();
@@ -1240,34 +1475,60 @@
   };
   A.veSubir = async () => {
     const l = S.draft.ve || []; if (!l.length) return;
-    const fallos = [];
-    for (const [k, v] of l.entries()) {
-      abrir(async () => `<h2>Enviando vídeos</h2><p id="prog-t">Vídeo ${k + 1} de ${l.length}${v.file.size > LIMITE_SIN_COMPRIMIR ? ': comprimiendo' : ''}. No cierres la app.</p><div class="barra grande"><i id="prog" style="width:${Math.round(k / l.length * 100)}%"></i></div>`); await render();
-      try {
-        const m = await miniaturaVideo(v.file);
-        const blob = v.file.size > LIMITE_SIN_COMPRIMIR ? await comprimirVideo(v.file, p => { const b = document.getElementById('prog'); if (b) b.style.width = Math.round((k + p * 0.9) / l.length * 100) + '%'; }) : v.file;
-        if (blob.size > 50 * 1048576) throw new Error('El vídeo pesa demasiado (más de 50 MB)');
-        const t = document.getElementById('prog-t'); if (t) t.textContent = `Vídeo ${k + 1} de ${l.length}: subiendo…`;
-        const path = await DB.subirVideo(blob, 'equipo');
-        await DB.agregar('video_entreno', { fecha: hoy(), path, tam: blob.size, hora: horaDe(v.file.lastModified || Date.now()), dur: m?.dur || null, mini: m?.mini || null });
-        v.enviado = true;
-      } catch (e) { console.error(e); fallos.push(k + 1); }
-    }
+    if (!navigator.onLine) return toast('Sin conexión. Envía los vídeos cuando tengas internet.');
+    const fallos = [], ids = []; const soltar = await pantallaEncendida();
+    const uno = async (k, v) => {
+      const m = await miniaturaVideo(v.file);
+      const blob = v.file.size > LIMITE_SIN_COMPRIMIR ? await comprimirVideo(v.file, p => { const b = document.getElementById('prog'); if (b) b.style.width = Math.round((k + p * 0.9) / l.length * 100) + '%'; }) : v.file;
+      if (blob.size > 50 * 1048576) throw new Error('El vídeo pesa demasiado (más de 50 MB)');
+      const t = document.getElementById('prog-t'); if (t) t.textContent = `Vídeo ${k + 1} de ${l.length}: subiendo…`;
+      const path = await DB.subirVideo(blob, 'equipo');
+      const r = await DB.agregar('video_entreno', { fecha: hoy(), path, tam: blob.size, hora: horaDe(v.file.lastModified || Date.now()), dur: m?.dur || null, mini: m?.mini || null, de: [] });
+      if (r?.id) ids.push(r.id);
+    };
+    try {
+      for (const [k, v] of l.entries()) {
+        abrir(async () => `<h2>Enviando vídeos</h2><p id="prog-t">Vídeo ${k + 1} de ${l.length}${v.file.size > LIMITE_SIN_COMPRIMIR ? ': comprimiendo' : ''}.</p><div class="barra grande"><i id="prog" style="width:${Math.round(k / l.length * 100)}%"></i></div><p class="no-cierres">No cierres la app ni bloquees el iPad hasta que termine.</p>`); await render();
+        // Si falla (corte de red), se reintenta una vez sola
+        try { await uno(k, v); v.enviado = true; }
+        catch (e) { console.warn(e); await new Promise(r => setTimeout(r, 2000)); try { await uno(k, v); v.enviado = true; } catch (e2) { console.error(e2); fallos.push(k + 1); } }
+      }
+    } finally { soltar(); }
     S.modal = null; limpiar();
     S.draft.ve = l.filter(v => !v.enviado);
+    if (ids.length) DB.avisar(ids, 'videos');
     toast(fallos.length ? `No se pudieron enviar ${fallos.length}. Pulsa Enviar otra vez.` : `Enviados ${l.length} ${l.length === 1 ? 'vídeo' : 'vídeos'} al equipo`);
   };
   async function urlVE(r) { S.vurl = S.vurl || {}; if (!S.vurl[r.datos.path]) S.vurl[r.datos.path] = await DB.urlVideo(r.datos.path); return S.vurl[r.datos.path]; }
+  // El vídeo se descarga una sola vez: el mismo archivo sirve para verlo y para guardarlo (así se gastan menos datos)
+  async function blobVE(r) {
+    S.vblob = S.vblob || {}; if (S.vblob[r.id]) return S.vblob[r.id];
+    const blob = await (await fetch(await urlVE(r))).blob();
+    return (S.vblob[r.id] = { blob, url: URL.createObjectURL(blob) });
+  }
+  A.veFiltro = d => { S.veTodos = !!d.v; render(); };
   A.veAbrir = async d => {
     const r = await buscarRegistro(d.id); if (!r) return;
-    let url; try { url = await urlVE(r); } catch (e) { return toast('No se puede abrir el vídeo'); }
-    abrir(async () => `<h2>Vídeo ${+d.i + 1}${r.datos.hora ? ` · ${esc(r.datos.hora)}` : ''}</h2><video class="ve-grande" src="${esc(url)}" controls playsinline autoplay muted></video>
-      <button class="btn" data-act="veGuardar" data-id="${r.id}">Es mío: guardar en mi móvil</button><button class="btn sec" data-act="cerrar">Cerrar</button>`);
+    abrir(async () => `<h2>Vídeo ${+d.i + 1}${r.datos.hora ? ` · ${esc(r.datos.hora)}` : ''}</h2><p class="ayuda">Cargando el vídeo…</p><div class="barra grande"><i class="indet"></i></div>`);
+    let v; try { v = await blobVE(r); } catch (e) { S.modal = null; return toast('No se puede abrir el vídeo'); }
+    abrir(async () => {
+      const r2 = (await buscarRegistro(d.id)) || r; const ps = await P(); const mio = (r2.datos.de || []).includes(S.perfil.id); const otros = duenosVE({ datos: { de: (r2.datos.de || []).filter(x => x !== S.perfil.id) } }, ps);
+      return `<h2>Vídeo ${+d.i + 1}${r2.datos.hora ? ` · ${esc(r2.datos.hora)}` : ''}</h2>${otros.length ? `<p class="ayuda">Ya lo han marcado como suyo: <b>${esc(otros.join(', '))}</b></p>` : ''}
+        <video class="ve-grande" src="${esc(v.url)}" controls playsinline autoplay muted></video>
+        <button class="btn" data-act="veGuardar" data-id="${r2.id}">${mio ? 'Guardar otra vez en mi móvil' : 'Es mío: guardar en mi móvil'}</button>
+        ${mio ? `<button class="btn sec" data-act="veNoMio" data-id="${r2.id}">No es mío</button>` : ''}<button class="btn sec" data-act="cerrar">Cerrar</button>`;
+    });
   };
+  async function marcarVE(r, si) {
+    try { const n = await DB.marcarVideo(r.id, si); const de = (n && n.datos && n.datos.de) || ((r.datos.de || []).filter(x => x !== S.perfil.id).concat(si ? [S.perfil.id] : [])); r.datos = { ...r.datos, de }; }
+    catch (e) { console.warn('marcar vídeo', e); }
+  }
+  A.veNoMio = async d => { const r = await buscarRegistro(d.id); if (!r) return; await marcarVE(r, false); S.modal = null; limpiar(); toast('Quitado'); };
   A.veGuardar = async d => {
     const r = await buscarRegistro(d.id); if (!r) return;
     try {
-      const url = await urlVE(r); const blob = await (await fetch(url)).blob();
+      // Nada de esperas antes de compartir: el iPhone solo abre el menú justo después del toque
+      const v = (S.vblob || {})[r.id] || await blobVE(r); const blob = v.blob;
       const ext = (blob.type || '').includes('webm') ? 'webm' : (blob.type || '').includes('quicktime') ? 'mov' : 'mp4';
       const file = new File([blob], `CGAV-${r.datos.fecha}-${(r.datos.hora || '').replace(':', '')}-${String(r.id).slice(-4)}.${ext}`, { type: blob.type || 'video/mp4' });
       // En iPhone y Android se abre el menú de compartir: «Guardar vídeo» lo deja en la galería
@@ -1277,10 +1538,12 @@
         const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
       }
       const g = window.DB_LS.get('ve-guardados') || []; if (!g.includes(r.id)) { g.push(r.id); window.DB_LS.set('ve-guardados', g.slice(-300)); }
-      S.modal = null; toast('Vídeo listo ✓');
+      if (!(r.datos.de || []).includes(S.perfil.id)) await marcarVE(r, true);
+      S.modal = null; limpiar(); toast('Vídeo listo ✓');
     } catch (e) { console.error(e); toast('No se ha podido guardar. Mantén pulsado el vídeo para guardarlo.'); }
   };
-  A.verClasif = d => ir('clasificacion', { mes: d.mes || mesDe() });
+  A.verClasif = d => { if (S.vista === 'clasificacion') { S.p = { mes: d.mes || mesDe() }; render(); } else ir('clasificacion', { mes: d.mes || mesDe() }); };
+  A.verTemporada = d => { S.p = { modo: 'temporada', anio: d.anio || hoy().slice(0, 4) }; render(); };
   A.verInforme = d => ir('informe', { id: d.id || S.perfil.id, mes: d.mes || mesDe() });
   A.imprimir = () => window.print();
   A.quitarVideoPase = d => { delete S.draft.ed.pases[+d.i]._file; render(); };
@@ -1330,6 +1593,8 @@
   }, 'Pases guardados');
   A.toggleObj = async d => {
     const r = await buscarRegistro(d.id);
+    const yaHecho = r.autor === S.perfil.id ? !!r.datos.hecho : !!(S.perfil.datos?.hechos || {})[r.id];
+    if (!yaHecho) confeti();
     await guardando(async () => {
       if (r.autor === S.perfil.id) await DB.actualizar(r.id, { ...r.datos, hecho: !r.datos.hecho, hechoEn: !r.datos.hecho ? hoy() : null });
       else {
@@ -1338,9 +1603,9 @@
         const en = { ...(datos.hechosEn || {}) }; if (ya) delete en[r.id]; else en[r.id] = hoy(); datos.hechosEn = en;
         S.perfil = await DB.actualizarPerfil({ datos });
       }
-    });
+    }, yaHecho ? null : '¡Objetivo cumplido! +' + PUNTOS.objetivo + ' puntos');
   };
-  A.togglePend = async d => { const r = await buscarRegistro(d.id); await guardando(() => DB.actualizar(r.id, { ...r.datos, conseguido: !r.datos.conseguido }), r.datos.conseguido ? null : '¡Conseguido!'); };
+  A.togglePend = async d => { const r = await buscarRegistro(d.id); if (!r.datos.conseguido) confeti(); await guardando(() => DB.actualizar(r.id, { ...r.datos, conseguido: !r.datos.conseguido }), r.datos.conseguido ? null : '¡Conseguido!'); };
   A.toggleLesion = async d => { const r = await buscarRegistro(d.id); await guardando(() => DB.actualizar(r.id, { ...r.datos, activa: !r.datos.activa })); };
   A.togglePrep = async d => guardando(async () => {
     const datos = { ...(S.perfil.datos || {}) }; const l = new Set(datos.prep || []);
@@ -1372,6 +1637,7 @@
       if (x.video) { try { await DB.borrarVideo(x.video); } catch (e) { console.warn(e); } x.video = null; x.videoBorrado = true; }
       if (dmt) await DB.actualizar(r.id, { ...r.datos, pases: pas });
       else await DB.actualizar(r.id, { ...r.datos, pasadas: pas }); S.draft.pu = undefined; S.draft.pi = undefined;
+      DB.avisar(r.id, 'puntuado-' + i);
     }, 'Puntuación guardada');
   };
   A.guardarValoracion = async d => {
@@ -1393,7 +1659,7 @@
     const gs = await gimnastas(); const aus = S.draft.aus;
     const tarde = {}; Object.entries(S.draft.tar || {}).forEach(([id, m]) => { if (!aus.includes(id)) tarde[id] = Math.max(0, +m || 0); });
     const datos = { fecha: S.p.fecha || hoy(), ausentes: aus.slice(), presentes: gs.map(g => g.id).filter(id => !aus.includes(id)), tarde };
-    await guardando(() => d.id ? DB.actualizar(d.id, datos) : DB.agregar('asistencia', datos, null), 'Lista guardada');
+    await guardando(() => d.id ? DB.actualizar(d.id, datos) : agregarSeguro('asistencia', datos, null), 'Lista guardada');
   };
   A.elNuevo = (d) => {
     S._elDestino = d; abrir(async () => `<form data-f="elNuevo"><h2>Otro elemento</h2>
@@ -1430,72 +1696,77 @@
       limpiar(); S.hist = []; ir('inicio', {}, false);
     } catch (e) { S.p = { err: errorMsg(e) }; render(); }
   };
+  // Comprime los vídeos elegidos (también sin conexión) y devuelve [{campo, i, blob}]
+  async function prepararVideos(lista, campo, nombre, cls) {
+    const conVideo = lista.map((x, i) => [x._file, i]).filter(([f]) => f); const out = [];
+    for (let k = 0; k < conVideo.length; k++) {
+      const [file, i] = conVideo[k];
+      abrir(async () => `<h2>Preparando vídeos</h2><p id="prog-t">Vídeo ${k + 1} de ${conVideo.length}: comprimiendo.</p><div class="barra grande"><i id="prog" style="width:0%"></i></div><p class="no-cierres">No cierres la app ni bloquees el móvil hasta que termine.</p>`, cls);
+      await new Promise(r => setTimeout(r, 50));
+      const blob = await comprimirVideo(file, p => { const b = document.getElementById('prog'); if (b) b.style.width = Math.round(p * 100) + '%'; });
+      if (blob.size > 48 * 1024 * 1024) throw new Error(`El vídeo ${nombre} ${i + 1} es demasiado grande (máximo 48 MB). Recórtalo y vuelve a intentarlo.`);
+      out.push({ campo, i, blob });
+    }
+    if (out.length) abrir(async () => `<h2>Subiendo vídeos</h2><p>${out.length === 1 ? 'Subiendo el vídeo' : 'Subiendo ' + out.length + ' vídeos'}…</p><div class="barra grande"><i class="indet"></i></div><p class="no-cierres">No cierres la app ni bloquees el móvil hasta que termine.</p>`, cls);
+    return out;
+  }
   F.entrenoTra = async () => {
     const d = S.draft.et; const yo = S.perfil.id;
     if (!d.pasadas.length) return toast('Añade al menos una pasada antes de guardar');
     if (!wellOk(d.wellness)) return toast('Rellena el Wellness: cansancio y estrés');
     const pasadas = d.pasadas.map(x => { const y = { ...x }; delete y._file; return y; });
-    const conVideo = d.pasadas.map((x, i) => [x._file, i]).filter(([f]) => f);
+    const soltar = await pantallaEncendida();
     try {
-      for (let k = 0; k < conVideo.length; k++) {
-        const [file, i] = conVideo[k];
-        abrir(async () => `<h2>Preparando vídeos</h2><p id="prog-t">Vídeo ${k + 1} de ${conVideo.length}: comprimiendo. No cierres la app.</p><div class="barra grande"><i id="prog" style="width:0%"></i></div>`);
-        await new Promise(r => setTimeout(r, 50));
-        const blob = await comprimirVideo(file, p => { const b = document.getElementById('prog'); if (b) b.style.width = Math.round(p * 100) + '%'; });
-        if (blob.size > 48 * 1024 * 1024) throw new Error(`El vídeo de la pasada ${i + 1} es demasiado grande (máximo 48 MB). Recórtalo y vuelve a intentarlo.`);
-        const t = document.getElementById('prog-t'); if (t) t.textContent = `Vídeo ${k + 1} de ${conVideo.length}: subiendo…`;
-        pasadas[i].video = await DB.subirVideo(blob); pasadas[i].videoMB = Math.round(blob.size / 1e5) / 10;
-      }
-      const rec = (await L({ tipo: 'rutina', gimnasta: yo }))[0]?.datos || {};
+      const vids = await prepararVideos(d.pasadas, 'pasadas', 'de la pasada', '');
+      const rec = S._rut || {};
       pasadas.forEach(x => { if (x.tipo === 'completa') x.modificado = esModificada(x, x.rutina === 'obligatorio' ? rec.obligatorio : rec.elementos); });
-      await DB.agregar('entreno_tra', { fecha: d.fecha || hoy(), notas: d.notas || '', pasadas, wellness: d.wellness, muelles: Math.max(0, +d.muelles || 0) }, yo);
-      S.modal = null; S.draft.et = null; limpiar(); toast('Entreno guardado');
+      S._encolado = false;
+      await agregarSeguro('entreno_tra', { fecha: d.fecha || hoy(), notas: d.notas || '', pasadas, wellness: d.wellness, muelles: Math.max(0, +d.muelles || 0) }, yo, vids);
+      S.modal = null; S.draft.et = null; limpiar(); toast(S._encolado ? 'Sin conexión: entreno guardado en el móvil. Se enviará solo.' : 'Entreno guardado'); S._encolado = false;
     } catch (e) { S.modal = null; toast(errorMsg(e)); }
+    finally { soltar(); }
   };
+  // ¿Un pase de DMT es distinto de los pases actuales del gimnasta?
+  const clavePase = x => EL.clave(x.entrada) + '|' + EL.clave(x.salida);
   F.entrenoDmt = async () => {
     const d = S.draft.ed;
     if (!wellOk(d.wellness)) return toast('Rellena el Wellness: cansancio y estrés');
-    const pases = d.pases.map(x => { const y = { ...x }; delete y._file; return y; });
-    const conVideo = d.pases.map((x, i) => [x._file, i]).filter(([f]) => f);
+    const act = ['p1', 'p2'].map(n => (S._pasesAct || {})[n]).filter(x => x && x.entrada && x.salida).map(clavePase);
+    const pases = d.pases.map(x => { const y = { ...x }; delete y._file; if (y.entrada && y.salida) y.modificado = !act.includes(clavePase(y)); return y; });
+    const soltar = await pantallaEncendida();
     try {
-      for (let k = 0; k < conVideo.length; k++) {
-        const [file, i] = conVideo[k];
-        abrir(async () => `<h2>Preparando vídeos</h2><p id="prog-t">Vídeo ${k + 1} de ${conVideo.length}: comprimiendo. No cierres la app.</p><div class="barra grande"><i id="prog" style="width:0%"></i></div>`, 'dmt');
-        await new Promise(r => setTimeout(r, 50));
-        const blob = await comprimirVideo(file, p => { const b = document.getElementById('prog'); if (b) b.style.width = Math.round(p * 100) + '%'; });
-        if (blob.size > 48 * 1024 * 1024) throw new Error(`El vídeo del pase ${i + 1} es demasiado grande (máximo 48 MB).`);
-        const t = document.getElementById('prog-t'); if (t) t.textContent = `Vídeo ${k + 1} de ${conVideo.length}: subiendo…`;
-        pases[i].video = await DB.subirVideo(blob); pases[i].videoMB = Math.round(blob.size / 1e5) / 10;
-      }
-      await DB.agregar('entreno_dmt', { ...d, muelles: Math.max(0, +d.muelles || 0), pases, fecha: d.fecha || hoy(), entradas: d.entradas.filter(x => x.elemento), salidas: d.salidas.filter(x => x.elemento) }, S.perfil.id);
-      S.modal = null; S.draft.ed = null; limpiar(); toast('Entreno guardado');
+      const vids = await prepararVideos(d.pases, 'pases', 'del pase', 'dmt');
+      S._encolado = false;
+      await agregarSeguro('entreno_dmt', { ...d, muelles: Math.max(0, +d.muelles || 0), pases, fecha: d.fecha || hoy(), entradas: d.entradas.filter(x => x.elemento), salidas: d.salidas.filter(x => x.elemento) }, S.perfil.id, vids);
+      S.modal = null; S.draft.ed = null; limpiar(); toast(S._encolado ? 'Sin conexión: entreno guardado en el móvil. Se enviará solo.' : 'Entreno guardado'); S._encolado = false;
     } catch (e) { S.modal = null; toast(errorMsg(e)); }
+    finally { soltar(); }
   };
   F.objetivo = async () => {
     const d = S.draft.ob || {}; if (!d.texto?.trim()) return;
-    await guardando(async () => { await DB.agregar('objetivo', { periodo: d.periodo || 'dia', texto: d.texto.trim(), hecho: false }, S.perfil.id); S.draft.ob = { periodo: d.periodo }; }, 'Objetivo añadido');
+    await guardando(async () => { await agregarSeguro('objetivo', { periodo: d.periodo || 'dia', texto: d.texto.trim(), hecho: false }, S.perfil.id); S.draft.ob = { periodo: d.periodo }; }, 'Objetivo añadido');
   };
-  F.objetivoCoach = async (o, form) => guardando(async () => { await DB.agregar('objetivo', { periodo: o.periodo, texto: o.texto.trim(), hechos: {} }, form.dataset.g || o.gimnasta || null); form.reset(); }, 'Objetivo añadido');
+  F.objetivoCoach = async (o, form) => guardando(async () => { const r = await agregarSeguro('objetivo', { periodo: o.periodo, texto: o.texto.trim(), hechos: {} }, form.dataset.g || o.gimnasta || null); form.reset(); if (r) DB.avisar(r.id); }, 'Objetivo añadido');
   F.competicion = (o, form) => {
     if (o.fechaFin && o.fechaFin < o.fecha) return toast('La fecha "Hasta" no puede ser anterior a "Desde"');
     const datos = { nombre: o.nombre, fecha: o.fecha, fechaFin: o.fechaFin && o.fechaFin > o.fecha ? o.fechaFin : null, hora: o.hora, lugar: o.lugar, notas: o.notas };
     if (form.dataset.id) return (async () => { const r = await buscarRegistro(form.dataset.id); S.modal = null; S.p = { ...S.p, mes: o.fecha.slice(0, 7) }; await guardando(() => DB.actualizar(r.id, { ...r.datos, ...datos }), 'Competición actualizada'); })();
-    return guardando(async () => { await DB.agregar('competicion', datos, null); form.reset(); S.modal = null; S.p = { ...S.p, mes: o.fecha.slice(0, 7) }; }, 'Competición añadida');
+    return guardando(async () => { const r = await agregarSeguro('competicion', datos, null); form.reset(); S.modal = null; S.p = { ...S.p, mes: o.fecha.slice(0, 7) }; if (r) DB.avisar(r.id); }, 'Competición añadida');
   };
   F.resultados = async (o, form) => { const r = await buscarRegistro(form.dataset.id); S.modal = null; await guardando(() => DB.actualizar(r.id, { ...r.datos, resultados: o.resultados }), 'Resultados guardados'); };
   F.resultado = async () => {
     const d = S.draft.res; if (!d.competicion?.trim()) return toast('Escribe la competición');
     const datos = { competicion: d.competicion.trim(), fecha: d.fecha || hoy(), aparato: d.aparato, pases: d.pases.filter(x => x.nombre || x.nota !== '').map(x => ({ nombre: (x.nombre || '').trim() || 'Pase', nota: x.nota === '' ? null : +x.nota })),
       total: d.total === '' || d.total == null ? null : +d.total, posicion: d.posicion === '' || d.posicion == null ? null : +d.posicion };
-    await guardando(async () => { if (d.id) await DB.actualizar(d.id, datos); else await DB.agregar('resultado', datos, S.perfil.id); S.draft.res = null; }, d.id ? 'Resultado actualizado' : 'Resultado guardado');
+    await guardando(async () => { if (d.id) await DB.actualizar(d.id, datos); else await agregarSeguro('resultado', datos, S.perfil.id); S.draft.res = null; }, d.id ? 'Resultado actualizado' : 'Resultado guardado');
   };
 
   F.ausencia = (o) => { if (o.fechaFin && o.fechaFin < o.fecha) return toast('"Hasta" no puede ser antes del día');
-    S.modal = null; return guardando(() => DB.agregar('ausencia', { fecha: o.fecha, fechaFin: o.fechaFin && o.fechaFin > o.fecha ? o.fechaFin : null, motivo: o.motivo, texto: o.texto || '' }, S.perfil.id), 'Aviso enviado a tu entrenador/a'); };
+    S.modal = null; return guardando(async () => { const r = await agregarSeguro('ausencia', { fecha: o.fecha, fechaFin: o.fechaFin && o.fechaFin > o.fecha ? o.fechaFin : null, motivo: o.motivo, texto: o.texto || '' }, S.perfil.id); if (r) DB.avisar(r.id); }, 'Aviso enviado a tu entrenador/a'); };
   F.aviso = async (o, form) => {
     const datos = { tipo: o.tipo, titulo: o.titulo, texto: o.texto, fecha: o.fecha || hoy() };
     if (form.dataset.id) { const r = await buscarRegistro(form.dataset.id); S.modal = null; return guardando(() => DB.actualizar(r.id, { ...r.datos, ...datos }), 'Aviso actualizado'); }
-    return guardando(async () => { await DB.agregar('aviso', datos, null); form.reset(); }, 'Aviso publicado');
+    return guardando(async () => { const r = await agregarSeguro('aviso', datos, null); form.reset(); if (r) DB.avisar(r.id); }, 'Aviso publicado');
   };
   A.editarAviso = async d => { const r = await buscarRegistro(d.id); if (r) abrir(async () => formAviso(r)); };
   A.editarComp = async d => { const r = await buscarRegistro(d.id); if (r) abrir(async () => `<h2>Editar competición</h2>${formCompeticion(r)}`); };
@@ -1509,12 +1780,12 @@
     const d = S.draft.pe; if (!d.elemento) return toast('Elige un elemento');
     await guardando(async () => { await DB.agregar('pendiente', { elemento: d.elemento, nota: d.nota || '', conseguido: false }, S.perfil.id); S.draft.pe = null; }, 'Añadido');
   };
-  F.lesion = (o) => guardando(async () => { await DB.agregar('lesion', { fecha: o.fecha, tipo: o.tipo, zona: o.zona, intensidad: +o.intensidad, descripcion: o.descripcion, activa: true }, S.perfil.id); S.draft.le = null; }, 'Guardado. Cuéntaselo a tu entrenador/a.');
+  F.lesion = (o) => guardando(async () => { await agregarSeguro('lesion', { fecha: o.fecha, tipo: o.tipo, zona: o.zona, intensidad: +o.intensidad, descripcion: o.descripcion, activa: true }, S.perfil.id); S.draft.le = null; }, 'Guardado. Cuéntaselo a tu entrenador/a.');
   F.ejercicio = async (o, form) => {
     const file = form.querySelector('#ej-img').files[0];
     await guardando(async () => { const imagen = file ? await comprimirImagen(file) : null; await DB.agregar('ejercicio', { area: o.area, nombre: o.nombre, dosis: o.dosis, descripcion: o.descripcion, imagen }, null); form.reset(); }, 'Ejercicio añadido');
   };
-  F.observacion = (o, form) => guardando(async () => { await DB.agregar('observacion', { texto: o.texto }, form.dataset.g); form.reset(); }, 'Observación guardada');
+  F.observacion = (o, form) => guardando(async () => { await agregarSeguro('observacion', { texto: o.texto }, form.dataset.g); form.reset(); }, 'Observación guardada');
   F.perfil = (o, form) => guardando(async () => {
     const disc = [...form.querySelectorAll('input[name=disc]:checked')].map(i => i.value);
     const patch = { nombre: o.nombre.trim() };
@@ -1596,6 +1867,8 @@
       S.perfil = await DB.miPerfil();
       if (!S.perfil || (S.perfil.rol === 'gimnasta' && !S.perfil.categoria)) return ir('onboarding', {}, false);
       ir('inicio', {}, false);
+      if (!window.DB_LS.get('guia-' + (coach() ? 'entrenador' : 'gimnasta'))) A.verGuia();
+      setTimeout(() => enviarCola(true), 1500);
     } catch (e) { app.innerHTML = `<div class="portada">${errorHTML(e)}</div>`; }
   }
   function cargarScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }

@@ -13,7 +13,9 @@
       const hechosEn = (p.datos && p.datos.hechosEn) || {};
       const obj = s.registros.filter(o => o.tipo === 'objetivo' && o.autor === p.id && o.datos.hecho && en(o.datos.hechoEn || String(o.actualizado || o.creado || '').slice(0, 10))).length
         + Object.values(hechosEn).filter(en).length;
-      return { gimnasta: p.id, muelles: ents.reduce((a, r) => a + (parseInt(r.datos.muelles, 10) || 0), 0), completas: comp.filter(x => !x.modificado).length, modificadas: comp.filter(x => x.modificado).length, objetivos: obj };
+      const pdmt = ents.filter(r => r.tipo === 'entreno_dmt').flatMap(r => Array.isArray(r.datos.pases) ? r.datos.pases : []).filter(x => x.entrada && x.salida);
+      return { gimnasta: p.id, muelles: ents.reduce((a, r) => a + (parseInt(r.datos.muelles, 10) || 0), 0), completas: comp.filter(x => !x.modificado).length, modificadas: comp.filter(x => x.modificado).length, objetivos: obj,
+        dmt_completos: pdmt.filter(x => !x.modificado).length, dmt_modificados: pdmt.filter(x => x.modificado).length };
     });
   }
   const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'id' + Date.now() + Math.random().toString(16).slice(2));
@@ -84,6 +86,21 @@
     },
     async actualizar(id, datos) { const s = this._s(); const r = s.registros.find(x => x.id === id); r.datos = datos; r.actualizado = ahora(); this._g(s); return r; },
     async borrar(id) { const s = this._s(); s.registros = s.registros.filter(x => x.id !== id); this._g(s); },
+    // «Es mío»: apunta (o quita) tu nombre en un vídeo del entreno
+    async marcarVideo(id, si) {
+      const s = this._s(); const r = s.registros.find(x => x.id === id && x.tipo === 'video_entreno'); if (!r) return null;
+      const de = (r.datos.de || []).filter(x => x !== s.yo); if (si) de.push(s.yo); r.datos = { ...r.datos, de }; this._g(s); return r;
+    },
+    async todo() { return this._s().registros.slice(); },
+    async usoVideos() {
+      const s = this._s(); let bytes = 0, n = 0;
+      s.registros.forEach(r => { if (r.tipo === 'video_entreno') { n++; bytes += +r.datos.tam || 0; } if (r.tipo === 'entreno_tra' || r.tipo === 'entreno_dmt') (r.datos.pasadas || r.datos.pases || []).forEach(x => { if (x.video) { n++; bytes += (+x.videoMB || 5) * 1e6; } }); });
+      return { bytes, n, aprox: true };
+    },
+    async avisar() { return null; },
+    async clavePush() { return null; },
+    async guardarPush() { },
+    async quitarPush() { },
     async subirVideo(blob) { const k = 'v-' + uid(); await idbPut(k, blob); return k; },
     async urlVideo(k) { const b = await idbGet(k); return b ? URL.createObjectURL(b) : null; },
     async borrarVideo(k) { await idbDel(k); },
@@ -184,6 +201,24 @@
       },
       async urlVideo(path) { const d = ok(await sb.storage.from('videos').createSignedUrl(path, 3600)); return d.signedUrl; },
       async borrarVideo(path) { ok(await sb.storage.from('videos').remove([path])); },
+      // Copia de seguridad: todos los registros (de 1000 en 1000)
+      async todo() { const out = []; for (let o = 0; ; o += 1000) { const l = ok(await sb.from('registros').select('*').order('creado').range(o, o + 999)); out.push(...l); if (l.length < 1000) break; } return out; },
+      async marcarVideo(id, si) { return ok(await sb.rpc('marcar_video', { video: id, mio: !!si })); },
+      // Espacio usado por los vídeos (suma de todas las carpetas del almacén)
+      async usoVideos() {
+        let bytes = 0, n = 0;
+        const raiz = ok(await sb.storage.from('videos').list('', { limit: 1000 }));
+        for (const c of raiz) {
+          if (c.id) { n++; bytes += c.metadata?.size || 0; continue; }
+          for (let o = 0; ; o += 1000) { const l = ok(await sb.storage.from('videos').list(c.name, { limit: 1000, offset: o })); l.forEach(f => { if (f.id) { n++; bytes += f.metadata?.size || 0; } }); if (l.length < 1000) break; }
+        }
+        return { bytes, n, aprox: false };
+      },
+      // Notificaciones: la función «avisar» de Supabase manda el aviso a los móviles
+      async clavePush() { const { data, error } = await sb.functions.invoke('avisar', { body: { accion: 'clave' } }); if (error) throw error; return data?.clave || null; },
+      async guardarPush(sub) { ok(await sb.from('push_subs').upsert({ usuario: yo, endpoint: sub.endpoint, sub }, { onConflict: 'endpoint' })); },
+      async quitarPush(endpoint) { ok(await sb.from('push_subs').delete().eq('endpoint', endpoint)); },
+      async avisar(ids, motivo = 'nuevo') { try { await sb.functions.invoke('avisar', { body: { accion: 'avisar', ids: [].concat(ids), motivo } }); } catch (e) { console.warn('avisar', e); } },
     };
   }
 
