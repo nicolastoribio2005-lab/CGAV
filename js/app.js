@@ -254,7 +254,7 @@
       <circle class="i-p" cx="33" cy="9" r="5"/><path class="i-p" d="M28 15q-9 9 0 17q7 4 13-3M31 20l10 3M30 29l11 5"/><path class="i-m" d="M18 34q1-18 12-28M50 14q5 10 0 22"/>`,
     lesion: `<circle class="i-p" cx="28" cy="11" r="5"/><path class="i-p" d="M28 17v18M28 22l-8 8M28 22l10 6M28 35l-6 18M28 35l5 18"/><rect class="i-v" x="29" y="41" width="7" height="6" rx="1.5" transform="rotate(14 32 44)"/>
       <path class="i-f" d="M44 26l4 30M41 26h6"/><path class="i-r" d="M50 8v8M46 12h8"/>`,
-    puntuar: `<rect class="i-p" x="8" y="12" width="40" height="40" rx="7"/><text x="28" y="39" text-anchor="middle" style="fill:#fff;stroke:none;font:800 19px Fredoka,Barlow,sans-serif">9.5</text><path class="i-r" d="M44 44l12-12 4 4-12 12-6 2z"/><path class="i-m" d="M14 20h28"/>`,
+    puntuar: `<rect class="i-p" x="8" y="12" width="40" height="40" rx="7"/><text x="28" y="39" text-anchor="middle" style="fill:#fff;stroke:none;font:700 18px Inter,system-ui,sans-serif">9.5</text><path class="i-r" d="M44 44l12-12 4 4-12 12-6 2z"/><path class="i-m" d="M14 20h28"/>`,
     video: `<rect class="i-p" x="8" y="18" width="34" height="28" rx="5"/><path class="i-p" d="M42 28l14-8v24l-14-8z"/><path class="i-r" d="M20 26l10 6-10 6z"/>`,
     aviso: `<path class="i-p" d="M10 26v12h8l18 10V16L18 26z"/><path class="i-p" d="M18 38l4 12h6l-3-11"/><path class="i-m" d="M44 24q4 8 0 16M50 19q7 13 0 26"/>`,
     ausencia: `<rect class="i-p" x="10" y="14" width="44" height="40" rx="5"/><path class="i-p" d="M10 24h44M22 9v9M42 9v9"/><path class="i-r" d="M26 32l12 12M38 32L26 44"/>`,
@@ -381,7 +381,9 @@
   // Pantalla vacía con dibujo y, si hace falta, un botón para empezar
   const vacioIlu = (n, t, btn = '') => `<div class="vacio-ilu">${ilu(n)}<p>${esc(t)}</p>${btn}</div>`;
   // Confeti con los colores del club al cumplir un objetivo
-  function confeti() {
+  function confeti() { return; // v23: sin confeti (estilo más sobrio)
+  }
+  function confetiViejo() {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const box = document.createElement('div'); box.className = 'confeti'; box.setAttribute('aria-hidden', 'true');
     const col = ['#84018f', '#f3e60e', '#138a4b', '#b23ad1', '#ffffff'];
@@ -689,9 +691,11 @@
       : [['clasificacion', 'Clasificación'], ['informe', 'Mi informe del mes'], ['competiciones', 'Competiciones'], ['resultados', 'Mis resultados y progreso'], ['pendientes', 'Elementos por aprender'], ['lesiones', 'Lesiones y dolor'], ['prep', 'Preparación física'], ['avisosMovil', 'Notificaciones'], ['perfil', 'Mi perfil'], ['guia', 'Cómo funciona la app']];
     const acc = { clasificacion: 'verClasif', informe: 'verInforme', guia: 'verGuia' };
     const icM = { clasificacion: 'copa', informe: 'informe', competiciones: 'calendario', resultados: 'medalla', pendientes: 'estrella', lesiones: 'tirita', prep: 'pesa', perfil: 'perfil', objetivosEquipo: 'objetivos', datosClub: 'disco', avisosMovil: 'campana', guia: 'ayuda' };
-    return `<ul class="lista grande menu">${items.map(([v, t]) => `<li><button class="fila-btn" data-act="${acc[v] || 'ir'}" data-v="${v}"><span class="m-ico">${ico(icM[v] || 'sig')}</span><b>${t}</b><span class="m-sig">${ico('sig')}</span></button></li>`).join('')}</ul>
+    // v23: fotos en blanco y negro de fondo (las eligió Nico); sin foto en Notificaciones, Mi perfil y Cómo funciona
+    const FOTO = { clasificacion: 'clasificacion', informe: 'informe', competiciones: 'competiciones', resultados: 'resultados', pendientes: 'pendientes', lesiones: 'lesiones', prep: 'prep', objetivosEquipo: 'resultados' };
+    return `<ul class="lista grande menu">${items.map(([v, t]) => `<li class="${FOTO[v] ? 'con-foto' : ''}"><button class="fila-btn" data-act="${acc[v] || 'ir'}" data-v="${v}"${FOTO[v] ? ` style="background-image:url('img/menu/${FOTO[v]}.jpg')"` : ''}><span class="m-ico">${ico(icM[v] || 'sig')}</span><b>${t}</b>${FOTO[v] ? '' : `<span class="m-sig">${ico('sig')}</span>`}</button></li>`).join('')}</ul>
       <div class="col">${DB.modo === 'demo' ? '<button class="btn sec" data-act="cambiarUsuario">Cambiar de usuario (prueba)</button>' : '<button class="btn sec" data-act="salir">Cerrar sesión</button>'}</div>
-      <p class="pie">Versión 22 · ${DB.modo === 'demo' ? 'modo de prueba, datos solo en este dispositivo' : 'datos compartidos con el equipo'}</p>`;
+      <p class="pie">Versión 23 · ${DB.modo === 'demo' ? 'modo de prueba, datos solo en este dispositivo' : 'datos compartidos con el equipo'}</p>`;
   };
 
   // ---------- competiciones ----------
@@ -909,7 +913,7 @@
     const l = await clasificacion(mes); const actual = mes === mesDe(); const pasado = mes < mesDe();
     const podio = l.filter(tieneAlgo).slice(0, 3);
     return `${seg}<div class="mes-nav"><button class="icobtn" data-act="verClasif" data-mes="${mesMas(mes, -1)}" aria-label="Mes anterior">‹</button><h2>${esc(mesTxt(mes))}</h2>${actual ? '<span></span>' : `<button class="icobtn" data-act="verClasif" data-mes="${mesMas(mes, 1)}" aria-label="Mes siguiente">›</button>`}</div>
-      ${pasado && podio[0] ? `<div class="tarjeta ganador">${avatar(podio[0].p, 'grande')}<div><small>Ganador/a de ${esc(mesTxt(mes))}</small><h2>🏆 ${esc(podio[0].p.nombre)}</h2><p>${podio[0].pts} puntos</p></div></div>` : ''}
+      ${pasado && podio[0] ? `<div class="tarjeta ganador">${avatar(podio[0].p, 'grande')}<div><small>Ganador/a de ${esc(mesTxt(mes))}</small><h2>${esc(podio[0].p.nombre)}</h2><p>${podio[0].pts} puntos</p></div></div>` : ''}
       ${actual ? `<p class="ayuda">La clasificación se cierra el ${esc(fmtF(finMes(mes)))}. Quien tenga más puntos ese día gana el mes.</p>` : ''}
       ${podioHTML(podio)}${listaClasif(l)}${reglas}`;
   };
