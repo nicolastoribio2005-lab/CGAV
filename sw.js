@@ -1,6 +1,6 @@
 /* Service worker: guarda la app para que abra sin conexión.
    Sube el número de VERSION cada vez que publiques cambios. */
-const VERSION = 'entrenos-v23';
+const VERSION = 'entrenos-v23c';
 const ARCHIVOS = ['./', 'index.html', 'config.js', 'css/estilos.css', 'js/elementos.js', 'js/datos.js', 'js/app.js', 'js/vendor/supabase.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'img/logo.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(ARCHIVOS.map(a => new Request(a, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

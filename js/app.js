@@ -493,19 +493,19 @@
       const racha = gs.filter(g => { const l = ents.filter(e => e.gimnasta === g.id && e.datos.wellness).sort((a, b) => (b.datos.fecha || '').localeCompare(a.datos.fecha || '')).slice(0, 2);
         return l.length === 2 && l.every(r => ['cansancio', 'estres', 'dolor'].some(c => wellMal(c, +r.datos.wellness[c]))); });
       const pillsG = (l, tab) => l.map(g => `<button class="pill gim-pill" data-act="verGimnasta" data-id="${g.id}" data-tab="${tab}">${esc(g.nombre)}</button>`).join(' ');
-      const resumen = gs.length ? `<section class="tarjeta resumen-sem">${secTit('objetivo', 'Resumen de la semana')}
+      const resumen = gs.length ? `<section class="tarjeta resumen-sem panel p-violeta">${secTit('objetivo', 'Resumen de la semana')}
         <p><b>Sin apuntar entrenos en 7 días</b> <span class="pill${sinApuntar.length ? ' alerta' : ' ok'}">${sinApuntar.length}</span></p>${sinApuntar.length ? `<p class="pills">${pillsG(sinApuntar, 'entrenos')}</p>` : '<p class="ayuda">Todo el equipo ha apuntado algún entreno esta semana.</p>'}
         <p><b>Wellness mal dos entrenos seguidos</b> <span class="pill${racha.length ? ' alerta' : ' ok'}">${racha.length}</span></p>${racha.length ? `<p class="pills">${pillsG(racha, 'wellness')}</p>` : '<p class="ayuda">Nadie lleva cansancio, estrés o dolor altos varios días.</p>'}</section>` : '';
       const ult = window.DB_LS.get('ultima-copia');
       const copia = DB.modo !== 'demo' && (!ult || ult < hace(30)) ? `<div class="tarjeta instalar"><b>Haz una copia de seguridad</b><p>${ult ? 'La última es del ' + esc(fmtF(ult)) + '.' : 'Aún no has hecho ninguna.'} El plan gratis no guarda copias: descárgala una vez al mes.</p><button class="mini" data-act="ir" data-v="datosClub">Hacer copia</button></div>` : '';
       return `${banner}${copia}${cuentaAtras(comps, avisos)}
-        <button class="tarjeta ve-boton" data-act="ir" data-v="videosEntreno">${ilu('video')}<span><b>Vídeos del entreno</b><small>Envía al equipo los vídeos de hoy</small></span><span class="m-sig">${ico('sig')}</span></button>
-        <section>${secTit('puntuar', 'Vídeos por puntuar', `<span class="pill">${pend.length}</span>`)}${pend.length ? await listaEntrenos(pend, true) : vacio('No hay vídeos pendientes.')}</section>
-        <section>${secTit('ausencia', 'Ausencias avisadas', `<span class="pill">${ausP.length}</span>`)}${ausP.length ? ausP.map(a => ausHTML(a, true, nomG(a.gimnasta))).join('') : vacio('Nadie ha avisado de que falta.')}</section>
-        ${wAlert.length ? `<section>${secTit('corazon', 'Wellness para vigilar', `<span class="pill alerta">${wAlert.length}</span>`)}<ul class="lista">${wAlert.map(r => `<li><button class="fila-btn" data-act="verEntreno" data-id="${r.id}"><span><b>${esc(nomG(r.gimnasta))} · ${esc(fmtF(r.datos.fecha))}</b><small>${wellResumen(r.datos.wellness)}</small></span></button></li>`).join('')}</ul></section>` : ''}
-        <section class="sec-lesion">${secTit('lesion', 'Lesiones activas', `<span class="pill">${activas.length}</span>`)}${activas.length ? `<ul class="lista">${activas.map(l => `<li><button class="fila-btn" data-act="verGimnasta" data-id="${l.gimnasta}" data-tab="lesiones"><span><b>${esc(gs.find(g => g.id === l.gimnasta)?.nombre || '—')}</b><small>${esc(l.datos.tipo)} · ${esc(l.datos.zona)} · ${l.datos.intensidad}/10</small></span></button></li>`).join('')}</ul>` : vacio('Nadie tiene lesiones activas.')}</section>
+        <button class="tarjeta ve-boton panel p-morado" data-act="ir" data-v="videosEntreno">${ilu('video')}<span><b>Vídeos del entreno</b><small>Envía al equipo los vídeos de hoy</small></span><span class="m-sig">${ico('sig')}</span></button>
+        <section class="panel p-violeta">${secTit('puntuar', 'Vídeos por puntuar', `<span class="pill">${pend.length}</span>`)}${pend.length ? await listaEntrenos(pend, true) : vacio('No hay vídeos pendientes.')}</section>
+        <section class="panel p-oro">${secTit('ausencia', 'Ausencias avisadas', `<span class="pill">${ausP.length}</span>`)}${ausP.length ? ausP.map(a => ausHTML(a, true, nomG(a.gimnasta))).join('') : vacio('Nadie ha avisado de que falta.')}</section>
+        ${wAlert.length ? `<section class="panel p-magenta">${secTit('corazon', 'Wellness para vigilar', `<span class="pill alerta">${wAlert.length}</span>`)}<ul class="lista">${wAlert.map(r => `<li><button class="fila-btn" data-act="verEntreno" data-id="${r.id}"><span><b>${esc(nomG(r.gimnasta))} · ${esc(fmtF(r.datos.fecha))}</b><small>${wellResumen(r.datos.wellness)}</small></span></button></li>`).join('')}</ul></section>` : ''}
+        <section class="sec-lesion panel p-granate">${secTit('lesion', 'Lesiones activas', `<span class="pill">${activas.length}</span>`)}${activas.length ? `<ul class="lista">${activas.map(l => `<li><button class="fila-btn" data-act="verGimnasta" data-id="${l.gimnasta}" data-tab="lesiones"><span><b>${esc(gs.find(g => g.id === l.gimnasta)?.nombre || '—')}</b><small>${esc(l.datos.tipo)} · ${esc(l.datos.zona)} · ${l.datos.intensidad}/10</small></span></button></li>`).join('')}</ul>` : vacio('Nadie tiene lesiones activas.')}</section>
         ${resumen}
-        <section class="tablon">${secTit('aviso', 'Avisos', '<button class="mini" data-act="tab" data-v="calendario">Nuevo aviso</button>')}${avisosR.map(avisoHTML).join('') || vacio('Sin avisos.')}</section>
+        <section class="tablon panel p-amarillo">${secTit('aviso', 'Avisos', '<button class="mini" data-act="tab" data-v="calendario">Nuevo aviso</button>')}${avisosR.map(avisoHTML).join('') || vacio('Sin avisos.')}</section>
         <p class="pie">${gs.length} gimnastas en el equipo.</p>`;
     }
     const yo = S.perfil.id;
@@ -522,9 +522,9 @@
       ${!S.perfil.datos?.foto ? `<div class="tarjeta instalar"><b>Pon tu foto de perfil</b><p>Así tu entrenador/a te reconoce más fácilmente.</p><button class="mini" data-act="ir" data-v="perfil">Añadir foto</button></div>` : ''}
       ${activa ? `<div class="tarjeta aviso-err"><b>Tienes una lesión activa</b><p>${esc(activa.datos.zona)} · ${activa.datos.intensidad}/10. Avísala a tu entrenador/a.</p><button class="mini" data-act="ir" data-v="lesiones">Ver</button></div>` : ''}
       ${await tarjetaClasif()}
-      <section>${secTit('objetivo', 'Para hoy y esta semana', '<button class="mini" data-act="tab" data-v="objetivos">Todos</button>')}${hoyObj.length ? `<ul class="checks">${hoyObj.map(objetivoItem).join('')}</ul>` : vacioIlu('objetivo', 'Sin objetivos para hoy.', '<button class="mini" data-act="tab" data-v="objetivos">Poner un objetivo</button>')}</section>
-      <section class="tablon">${secTit('aviso', 'Avisos')}${avisosR.map(avisoHTML).join('') || vacio('Sin avisos.')}</section>
-      <section><div class="tit"><h3>Últimos entrenos</h3></div>${await listaEntrenos(ents.slice(0, 3))}</section>`;
+      <section class="panel p-violeta">${secTit('objetivo', 'Para hoy y esta semana', '<button class="mini" data-act="tab" data-v="objetivos">Todos</button>')}${hoyObj.length ? `<ul class="checks">${hoyObj.map(objetivoItem).join('')}</ul>` : vacioIlu('objetivo', 'Sin objetivos para hoy.', '<button class="mini" data-act="tab" data-v="objetivos">Poner un objetivo</button>')}</section>
+      <section class="tablon panel p-amarillo">${secTit('aviso', 'Avisos')}${avisosR.map(avisoHTML).join('') || vacio('Sin avisos.')}</section>
+      <section class="tarjeta contorno c-oscuro"><div class="tit sec-ilu">${ilu('tra')}<h3>Últimos entrenos</h3></div>${await listaEntrenos(ents.slice(0, 3))}</section>`;
   };
 
   // ---------- rutina / pases ----------
@@ -881,7 +881,7 @@
       const pod = `<div class="mini-podio">${[1, 0, 2].map(j => top[j] ? `<div class="mp p${j + 1}${top[j].p.id === S.perfil.id ? ' yo' : ''}">${avatar(top[j].p)}<b>${esc(top[j].p.nombre.split(' ')[0])}</b><span class="esc">${j + 1}</span></div>` : `<div class="mp p${j + 1} libre"><span class="avatar">?</span><b>Libre</b><span class="esc">${j + 1}</span></div>`).join('')}</div>`;
       const dif = i > 0 ? l[i - 1].pts - l[i].pts : 0;
       const frase = i === 0 ? (l[i].pts > 0 ? '¡Vas en cabeza!' : 'Aún nadie tiene puntos este mes.') : dif > 0 ? `Te faltan ${dif} ${dif === 1 ? 'punto' : 'puntos'} para pasar al ${i}.º` : `Empatado/a con el ${i}.º`;
-      return `<button class="tarjeta clasif-mini con-podio" data-act="verClasif"><span class="cm-cab"><span><small>Clasificación de ${esc(mesTxt(mesDe()))}</small><b>Vas ${i + 1}º · ${l[i].pts} puntos</b><small class="cm-dif">${esc(frase)}</small></span><span class="ver">Ver ›</span></span>${pod}</button>`;
+      return `<button class="tarjeta clasif-mini con-podio contorno c-oro" data-act="verClasif"><span class="cm-cab"><span><small>Clasificación de ${esc(mesTxt(mesDe()))}</small><b>Vas ${i + 1}º · ${l[i].pts} puntos</b><small class="cm-dif">${esc(frase)}</small></span><span class="ver">Ver ›</span></span>${pod}</button>`;
     } catch (e) { return ''; }
   }
   const detClasif = c => [c.completas && `${c.completas} ${c.completas === 1 ? 'completo' : 'completos'}`, c.modificadas && `${c.modificadas} ${c.modificadas === 1 ? 'modificado' : 'modificados'}`,
@@ -1149,7 +1149,7 @@
     const sinDueno = l.filter(r => !(r.datos.de || []).length || (r.datos.de || []).includes(S.perfil.id));
     const ver = S.veTodos || sinDueno.length === l.length ? l : sinDueno;
     const extra = r => !(r.datos.de || []).length && guard.includes(r.id) ? '<span class="ve-ok">✓ Guardado</span>' : '';
-    return `<section class="tarjeta ve-mios">${secTit('video', 'Vídeos del entreno de hoy', `<span class="pill">${l.length}</span>`)}
+    return `<section class="tarjeta ve-mios panel p-morado">${secTit('video', 'Vídeos del entreno de hoy', `<span class="pill">${l.length}</span>`)}
       ${l.length ? `<p class="ayuda">Mira la hora y la imagen para encontrar los tuyos. Al guardarlos pulsa «Es mío»: así los demás saben que ya tienen dueño. Mañana se borran de la app.</p>
         ${sinDueno.length !== l.length ? `<div class="seg ancho"><button type="button" data-act="veFiltro" data-v="" class="${!S.veTodos ? 'on' : ''}">Sin dueño (${sinDueno.length})</button><button type="button" data-act="veFiltro" data-v="1" class="${S.veTodos ? 'on' : ''}">Todos (${l.length})</button></div>` : ''}
         ${ver.length ? `<div class="ve-grid">${ver.map(r => { const i = l.indexOf(r); return `<button type="button" class="ve-b" data-act="veAbrir" data-id="${r.id}" data-i="${i}">${miniVE(r, i, extra(r), ps)}</button>`; }).join('')}</div>` : vacio('Todos los vídeos de hoy ya tienen dueño.')}`

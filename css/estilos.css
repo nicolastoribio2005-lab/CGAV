@@ -700,3 +700,56 @@ details.plegado>summary{font:600 17px Inter,sans-serif}
 .menu li.con-foto .fila-btn>*{position:relative}
 .menu li.con-foto .fila-btn:hover{background-color:#000}
 .menu li.con-foto .m-ico{background:color-mix(in srgb,var(--campo) 92%,transparent)}
+/* v23b: apartados de Inicio en paneles oscuros con degradados morados y amarillos (pedido de Nico) */
+.panel{position:relative;overflow:hidden;border:0;border-radius:22px;padding:16px 14px 14px;margin:16px 0;color:#fff;box-shadow:0 10px 28px #0000002e,inset 0 0 0 1px #ffffff12}
+.panel.p-morado{background:linear-gradient(140deg,#5a0a68 0%,#33083d 55%,#1a0820 100%)}
+.panel.p-violeta{background:linear-gradient(140deg,#3d1a78 0%,#25104a 55%,#120a22 100%)}
+.panel.p-magenta{background:linear-gradient(140deg,#7a0f5c 0%,#420a35 55%,#1d0718 100%)}
+.panel.p-granate{background:linear-gradient(140deg,#6e1420 0%,#3a0b14 55%,#1a070b 100%)}
+.panel.p-oro{background:linear-gradient(140deg,#4a0b55 0%,#2c0b33 45%,#4a3606 100%)}
+.panel.p-amarillo{background:linear-gradient(140deg,#7a5a00 0%,#4a3600 50%,#211800 100%)}
+.panel.p-oscuro{background:linear-gradient(140deg,#2a1230 0%,#17121b 55%,#0e0e11 100%)}
+.panel::before{content:"";position:absolute;right:-70px;top:-90px;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle,#ffffff1c,transparent 70%);pointer-events:none}
+.panel.p-amarillo::before,.panel.p-oro::before{background:radial-gradient(circle,#f3d34a33,transparent 70%)}
+.panel>*{position:relative}
+.panel h2,.panel h3,.panel .tit h3{color:#fff}
+.panel.p-amarillo h3,.panel.p-amarillo .tit h3{color:#ffe27a}
+.panel .vacio,.panel .ayuda,.panel>p,.panel small,.panel .vacio-ilu,.panel .vacio-ilu p{color:#ffffffb8}
+.panel .mini{background:#ffffff1a;border-color:#ffffff2e;color:#fff}
+.panel .pill{background:#ffffff26;color:#fff}
+.panel .pill.alerta{background:#ff6b5b40;color:#ffd0ca}.panel .pill.ok{background:#3fd08a33;color:#b9f3d4}
+.panel.p-amarillo .pill,.panel.p-oro .pill{background:#f3d34a33;color:#ffe27a}
+.panel .ilu{background:#ffffff14;box-shadow:inset 0 0 0 1px #ffffff26}
+.panel .ilu svg *{stroke:#fff}.panel .ilu .i-f,.panel .ilu .i-s,.panel .ilu .i-m{stroke:#ffffffa6}
+.panel .ilu .i-b,.panel .ilu .i-r{stroke:#f3d34a}.panel .ilu-video .i-r,.panel .ilu-objetivo .i-r{fill:#f3d34a!important;stroke:#f3d34a}
+.panel .ilu-puntuar text{fill:#fff!important}.panel .ilu .i-v{fill:#ff8a7a;stroke:#ff8a7a}
+.panel.p-amarillo .ilu{background:#f3d34a26;box-shadow:inset 0 0 0 1px #f3d34a4d}.panel.p-amarillo .ilu svg *{stroke:#ffe27a}
+/* lo de dentro del panel: tarjetas claras sobre el degradado */
+.panel .aviso,.panel .checks li,.panel .lista{color:var(--ink)}
+.panel .aviso small,.panel .checks li small,.panel .lista small{color:var(--sub)}
+.panel .checks li .pill,.panel .lista .pill,.panel .aviso .pill{background:var(--azul2);color:var(--claro)}
+.panel .lista .mini,.panel .checks .mini,.panel .aviso .mini{background:var(--card);border-color:var(--linea);color:var(--ink)}
+.panel.tablon{padding:16px 14px 8px}
+.panel.tablon .aviso{box-shadow:inset 3px 0 0 #f3c80e,0 0 0 1px #0000}
+.panel.ve-boton b{color:#fff}.panel.ve-boton small{color:#ffffffb8}.panel.ve-boton .m-sig{color:#ffffffb8}
+/* clasificación en el panel */
+.panel.clasif-mini b{color:#fff}.panel.clasif-mini .cm-dif,.panel.clasif-mini .ver{color:#ffe27a!important}
+.panel .mp b{color:#fff}.panel .mp.yo b{color:#ffe27a}.panel .mp .avatar{background:#ffffff1f;color:#fff}
+.panel .mp.p1 .esc{background:linear-gradient(#f6e27a,#d9b21c);color:#3a2a00}
+.panel .mp.p2 .esc{background:linear-gradient(#e6e6ee,#a9a9b8);color:#2a2a33}
+.panel .mp.p3 .esc{background:linear-gradient(#e9b98e,#b0703c);color:#3a1d06}
+.panel .mp.libre .avatar{background:#ffffff14;color:#ffffff80}
+.panel .vacio-ilu .btn,.panel .vacio-ilu .mini{color:#fff}
+/* vídeos del entreno dentro del panel */
+.panel.ve-mios .seg{background:#ffffff14}.panel.ve-mios .seg button{color:#ffffffb8}.panel.ve-mios .seg button.on{background:#ffffff26;color:#fff;box-shadow:none}
+.panel .resumen-sem p,.panel.resumen-sem p{color:#ffffffd9}.panel.resumen-sem b{color:#fff}
+/* botón principal de Inicio con degradado amarillo oscuro sobre morado */
+.btn.grande{background:linear-gradient(120deg,#f3d34a 0%,#e0b416 100%);color:#2a0631;box-shadow:0 8px 22px #b8900a40}
+.panel .lista .ilu{background:var(--campo);box-shadow:inset 0 0 0 1px var(--linea)}
+.panel .lista .ilu svg *{stroke:var(--ink)}.panel .lista .ilu .i-f,.panel .lista .ilu .i-s,.panel .lista .ilu .i-m{stroke:var(--sub)}
+.panel .lista .ilu .i-b,.panel .lista .ilu .i-r{stroke:var(--acento)}.panel .lista .ilu-dmt .i-b,.panel .lista .ilu-dmt .i-r{stroke:var(--acento-v)}
+/* v23c: Clasificación y Últimos entrenos solo con contorno degradado, sin relleno */
+.contorno{border:2px solid transparent!important;border-radius:22px;box-shadow:0 8px 24px #0000001a!important}
+.contorno.c-oro{background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(140deg,#8a1a9c 0%,#4a0b55 45%,#d9b21c 100%) border-box}
+.contorno.c-oscuro{background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(140deg,#8a1a9c 0%,#3a1544 55%,#17121b 100%) border-box;padding:14px 12px 12px}
+.contorno.c-oscuro .lista{box-shadow:none;background:none}
