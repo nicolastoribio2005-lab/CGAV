@@ -695,7 +695,7 @@
     const FOTO = { clasificacion: 'clasificacion', informe: 'informe', competiciones: 'competiciones', resultados: 'resultados', pendientes: 'pendientes', lesiones: 'lesiones', prep: 'prep', objetivosEquipo: 'resultados' };
     return `<ul class="lista grande menu">${items.map(([v, t]) => `<li class="${FOTO[v] ? 'con-foto' : ''}"><button class="fila-btn" data-act="${acc[v] || 'ir'}" data-v="${v}"${FOTO[v] ? ` style="background-image:url('img/menu/${FOTO[v]}.jpg')"` : ''}><span class="m-ico">${ico(icM[v] || 'sig')}</span><b>${t}</b>${FOTO[v] ? '' : `<span class="m-sig">${ico('sig')}</span>`}</button></li>`).join('')}</ul>
       <div class="col">${DB.modo === 'demo' ? '<button class="btn sec" data-act="cambiarUsuario">Cambiar de usuario (prueba)</button>' : '<button class="btn sec" data-act="salir">Cerrar sesión</button>'}</div>
-      <p class="pie">Versión 23 · ${DB.modo === 'demo' ? 'modo de prueba, datos solo en este dispositivo' : 'datos compartidos con el equipo'}</p>`;
+      <p class="pie">Versión 24 · ${DB.modo === 'demo' ? 'modo de prueba, datos solo en este dispositivo' : 'datos compartidos con el equipo'}</p>`;
   };
 
   // ---------- competiciones ----------
@@ -816,11 +816,15 @@
   };
 
   // ---------- lesiones ----------
+  // Evolución: cada vez que el gimnasta cambia la intensidad se guarda en datos.historial [{fecha, intensidad}]
+  const evolLesion = r => { const h = r.datos.historial || []; if (!h.length) return '';
+    const pasos = h.map(x => `${x.intensidad}`).concat(String(r.datos.intensidad));
+    return `<small class="les-evol">Evolución: ${pasos.join(' → ')}/10 · actualizada ${esc(fmtF(r.datos.actualizada || r.datos.fecha))}</small>`; };
   function listaLesiones(l, propias) {
     if (!l.length) return vacioIlu('corazon', propias ? 'Sin dolores ni lesiones apuntadas. ¡Sigue así!' : 'Sin dolores ni lesiones apuntadas.');
     return `<ul class="lista">${l.map(r => `<li class="les ${r.datos.activa ? 'activa' : ''}"><div><b>${esc(r.datos.tipo)} · ${esc(r.datos.zona)} <span class="pill ${r.datos.activa ? 'alerta' : 'ok'}">${r.datos.activa ? 'Activa' : 'Recuperada'}</span></b>
-      <small>${esc(fmtF(r.datos.fecha))} · intensidad ${r.datos.intensidad}/10</small>${r.datos.descripcion ? `<p>${esc(r.datos.descripcion)}</p>` : ''}</div>
-      ${propias ? `<div class="fila"><button class="mini" data-act="toggleLesion" data-id="${r.id}">${r.datos.activa ? 'Marcar recuperada' : 'Reabrir'}</button><button class="mini" data-act="borrar" data-id="${r.id}">Borrar</button></div>` : ''}</li>`).join('')}</ul>`;
+      <small>${esc(fmtF(r.datos.fecha))} · intensidad ${r.datos.intensidad}/10</small>${evolLesion(r)}${r.datos.descripcion ? `<p>${esc(r.datos.descripcion)}</p>` : ''}</div>
+      ${propias ? `<div class="fila"><button class="mini" data-act="editarLesion" data-id="${r.id}">Editar</button><button class="mini" data-act="toggleLesion" data-id="${r.id}">${r.datos.activa ? 'Marcar recuperada' : 'Reabrir'}</button><button class="mini" data-act="borrar" data-id="${r.id}">Borrar</button></div>` : ''}</li>`).join('')}</ul>`;
   }
   V.lesiones = async () => {
     const l = await L({ tipo: 'lesion', gimnasta: S.perfil.id });
@@ -835,6 +839,38 @@
   };
 
   // ---------- preparación física ----------
+  // Qué zonas de ejercicios convienen para cada zona del cuerpo lesionada, y cuáles mejor evitar por ahora
+  const ZONA_AREAS = { Tobillo: ['tobillos', 'propio'], Pie: ['tobillos', 'propio'], Rodilla: ['rodillas', 'propio', 'core'], Cadera: ['core', 'lumbares'], Espalda: ['espalda', 'core'], Lumbares: ['lumbares', 'core'], Cuello: ['espalda'], Hombro: ['cuerpo', 'core'], Codo: ['cuerpo', 'core'], 'Muñeca': ['cuerpo', 'core'], Otra: ['core'] };
+  const PIERNA = ['Tobillo', 'Pie', 'Rodilla', 'Cadera'];
+  // Sugerencias generales de readaptación suave (por si el club aún no tiene ejercicios de esa zona)
+  const SUGER = {
+    Tobillo: [['Equilibrio a una pierna', '3 × 30 s', 'Descalzo/a, rodilla un poco flexionada. Si es fácil, cierra los ojos.'], ['Elevaciones de talones', '3 × 12 lentas', 'Sube en 2 s y baja en 3 s, apoyado/a en la pared.'], ['Alfabeto con el pie', '2 rondas', 'Sentado/a, dibuja las letras con la punta del pie sin dolor.'], ['Goma en 4 direcciones', '2 × 12 por lado', 'Empuja la goma hacia arriba, abajo, dentro y fuera.']],
+    Rodilla: [['Isométrico de cuádriceps', '3 × 10 de 5 s', 'Sentado/a con la pierna estirada, aprieta la rodilla contra una toalla.'], ['Puente de glúteo', '3 × 12', 'Tumbado/a boca arriba, sube la cadera sin arquear la espalda.'], ['Sentadilla parcial a cajón', '3 × 8', 'Solo hasta donde no duela, bajando despacio.'], ['Equilibrio a una pierna', '3 × 30 s', 'Rodilla un poco flexionada, sin que se meta hacia dentro.']],
+    Cadera: [['Puente de glúteo', '3 × 12', 'Sube la cadera apretando glúteos.'], ['Almeja con goma', '3 × 12 por lado', 'Tumbado/a de lado, abre la rodilla sin mover la cadera.'], ['Plancha lateral', '3 × 20 s', 'Apoyado/a en el codo, cuerpo en línea recta.']],
+    Espalda: [['Gato-camello', '2 × 10', 'A cuatro patas, redondea y arquea la espalda despacio.'], ['Bird-dog', '3 × 8 por lado', 'A cuatro patas, estira brazo y pierna contrarios sin mover la espalda.'], ['Plancha', '3 × 20 s', 'Abdomen activo, sin hundir la zona lumbar.']],
+    Lumbares: [['Dead bug', '3 × 8 por lado', 'Boca arriba, baja brazo y pierna contrarios con la zona lumbar pegada al suelo.'], ['Bird-dog', '3 × 8 por lado', 'Sin rotar la cadera.'], ['Puente de glúteo', '3 × 12', 'Sin arquear la espalda arriba.']],
+    Cuello: [['Retracción de barbilla', '2 × 10', 'Mete la barbilla hacia atrás como haciendo papada, sin bajar la cabeza.'], ['Movilidad suave del cuello', '2 × 5 por lado', 'Gira e inclina despacio, solo en el rango sin dolor.']],
+    Hombro: [['Rotación externa con goma', '3 × 12', 'Codo pegado al cuerpo, gira el antebrazo hacia fuera.'], ['Y-T-W boca abajo', '2 × 8', 'Tumbado/a boca abajo, sube los brazos formando cada letra, sin peso.']],
+    Codo: [['Flexo-extensión de muñeca con peso ligero', '2 × 12', 'Antebrazo apoyado, sube y baja la mano despacio.'], ['Movilidad de codo', '2 × 10', 'Dobla y estira el codo y gira la palma arriba y abajo.']],
+    'Muñeca': [['Movilidad de muñeca', '2 × 10', 'Círculos y flexión/extensión suaves.'], ['Apretar una pelota blanda', '3 × 15', 'Aprieta 2 s y suelta.']],
+    Pie: [['Toalla con los dedos', '2 × 10', 'Arruga una toalla con los dedos del pie.'], ['Equilibrio a una pierna', '3 × 30 s', 'Descalzo/a.']],
+    Otra: [['Plancha', '3 × 20 s', 'Abdomen activo.'], ['Dead bug', '3 × 8 por lado', 'Zona lumbar pegada al suelo.']]
+  };
+  async function recomLesion(ej, card) {
+    const act = (await L({ tipo: 'lesion', gimnasta: S.perfil.id })).filter(l => l.datos.activa);
+    if (!act.length) return '';
+    const zonas = [...new Set(act.map(l => l.datos.zona))];
+    const areas = [...new Set(zonas.flatMap(z => ZONA_AREAS[z] || ['core']))];
+    const max = Math.max(...act.map(l => +l.datos.intensidad || 0));
+    const delClub = ej.filter(e => areas.includes(e.datos.area));
+    const evitar = zonas.some(z => PIERNA.includes(z)) ? '<p class="ayuda">Mejor evita por ahora los ejercicios de <b>Explosividad</b> (saltos y pliometría) hasta que baje el dolor.</p>' : '';
+    const sug = zonas.map(z => `<h4>${esc(z)}</h4>${(SUGER[z] || SUGER.Otra).map(([n, d, t]) => `<p class="plan sug"><span><b>${esc(n)}</b><small>${esc(t)}</small></span><span class="pill">${esc(d)}</span></p>`).join('')}`).join('');
+    return `<section class="tarjeta recom panel p-granate">${secTit('lesion', 'Recomendado para tu lesión')}
+      <p>${act.map(l => `${esc(l.datos.zona)} ${l.datos.intensidad}/10`).join(' · ')}. Zonas que te convienen: <b>${areas.map(a => esc(AREA[a])).join(', ')}</b>.</p>
+      ${max >= 7 ? '<p class="no-cierres">Con un dolor de 7 o más, consulta antes a tu entrenador/a o a un fisio y no fuerces.</p>' : ''}${evitar}
+      ${delClub.length ? `<h4>Ejercicios del club</h4><div class="ejs">${delClub.map(card).join('')}</div>` : ''}
+      <details class="plegado"><summary>Ejercicios suaves recomendados</summary>${sug}<p class="ayuda">Son ejercicios generales de readaptación. Para si el dolor pasa de 3/10 mientras los haces.</p></details></section>`;
+  }
   V.prep = async () => {
     const ej = await L({ tipo: 'ejercicio' });
     const area = S.p.area || '';
@@ -849,7 +885,8 @@
       <label>Nombre<input id="ej-nombre" name="nombre" required></label><label>Series / repeticiones<input id="ej-dosis" name="dosis" placeholder="3 × 12"></label>
       <label>Explicación<textarea id="ej-desc" name="descripcion" rows="2"></textarea></label>
       <label>Imagen (opcional)<input id="ej-img" name="imagen" type="file" accept="image/*"></label><button class="btn">Añadir ejercicio</button></form>` : '';
-    return `${form}${miPlan}<div class="chips scroll"><button class="chip ${!area ? 'on' : ''}" data-act="setP" data-k="area" data-v="">Todas</button>${AREAS.map(([k, t]) => `<button class="chip ${area === k ? 'on' : ''}" data-act="setP" data-k="area" data-v="${k}">${t}</button>`).join('')}</div>
+    const recom = coach() ? '' : await recomLesion(ej, card);
+    return `${form}${recom}${miPlan}<div class="chips scroll"><button class="chip ${!area ? 'on' : ''}" data-act="setP" data-k="area" data-v="">Todas</button>${AREAS.map(([k, t]) => `<button class="chip ${area === k ? 'on' : ''}" data-act="setP" data-k="area" data-v="${k}">${t}</button>`).join('')}</div>
       <div class="ejs">${lista.map(card).join('') || vacioIlu('pesa', coach() ? 'Añade el primer ejercicio de esta zona.' : 'Tu entrenador/a aún no ha añadido ejercicios aquí.')}</div>`;
   };
 
@@ -1610,6 +1647,14 @@
     }, yaHecho ? null : '¡Objetivo cumplido! +' + PUNTOS.objetivo + ' puntos');
   };
   A.togglePend = async d => { const r = await buscarRegistro(d.id); if (!r.datos.conseguido) confeti(); await guardando(() => DB.actualizar(r.id, { ...r.datos, conseguido: !r.datos.conseguido }), r.datos.conseguido ? null : '¡Conseguido!'); };
+  A.editarLesion = async d => { const r = await buscarRegistro(d.id); if (!r) return; const x = r.datos; S.draft.leEd = { intensidad: x.intensidad };
+    abrir(async () => `<form data-f="lesionEd" data-id="${r.id}"><div class="tit"><h2>Editar ${esc(String(x.tipo || 'lesión').toLowerCase())}</h2><button type="button" class="icobtn" data-act="cerrar" aria-label="Cerrar">${ico('x')}</button></div>
+      <div class="fila"><label>Tipo<select name="tipo">${['Dolor', 'Lesión', 'Molestia'].map(t => `<option${t === x.tipo ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      <label>Zona<select name="zona">${ZONAS_CUERPO.map(z => `<option${z === x.zona ? ' selected' : ''}>${z}</option>`).join('')}</select></label></div>
+      <label>¿Cuánto te duele ahora? <b id="leEd-v">${x.intensidad}</b>/10<input name="intensidad" type="range" min="1" max="10" value="${x.intensidad}" data-b="leEd.intensidad" data-out="leEd-v"></label>
+      <p class="ayuda">Antes: ${x.intensidad}/10. Se guarda la evolución para que tu entrenador/a vea si mejoras.</p>
+      <label>Descripción<textarea name="descripcion" rows="2">${esc(x.descripcion || '')}</textarea></label>
+      <button class="btn">Guardar cambios</button></form>`); };
   A.toggleLesion = async d => { const r = await buscarRegistro(d.id); await guardando(() => DB.actualizar(r.id, { ...r.datos, activa: !r.datos.activa })); };
   A.togglePrep = async d => guardando(async () => {
     const datos = { ...(S.perfil.datos || {}) }; const l = new Set(datos.prep || []);
@@ -1784,6 +1829,10 @@
     const d = S.draft.pe; if (!d.elemento) return toast('Elige un elemento');
     await guardando(async () => { await DB.agregar('pendiente', { elemento: d.elemento, nota: d.nota || '', conseguido: false }, S.perfil.id); S.draft.pe = null; }, 'Añadido');
   };
+  F.lesionEd = async (o, form) => { const r = await buscarRegistro(form.dataset.id); if (!r) return; S.modal = null;
+    const x = r.datos, ni = +o.intensidad, cambia = ni !== +x.intensidad;
+    const historial = cambia ? [...(x.historial || []), { fecha: x.actualizada || x.fecha, intensidad: +x.intensidad }] : (x.historial || []);
+    await guardando(() => DB.actualizar(r.id, { ...x, tipo: o.tipo, zona: o.zona, intensidad: ni, descripcion: o.descripcion, historial, actualizada: cambia ? hoy() : (x.actualizada || undefined) }), 'Lesión actualizada'); };
   F.lesion = (o) => guardando(async () => { await agregarSeguro('lesion', { fecha: o.fecha, tipo: o.tipo, zona: o.zona, intensidad: +o.intensidad, descripcion: o.descripcion, activa: true }, S.perfil.id); S.draft.le = null; }, 'Guardado. Cuéntaselo a tu entrenador/a.');
   F.ejercicio = async (o, form) => {
     const file = form.querySelector('#ej-img').files[0];

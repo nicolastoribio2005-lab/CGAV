@@ -753,3 +753,14 @@ details.plegado>summary{font:600 17px Inter,sans-serif}
 .contorno.c-oro{background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(140deg,#8a1a9c 0%,#4a0b55 45%,#d9b21c 100%) border-box}
 .contorno.c-oscuro{background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(140deg,#8a1a9c 0%,#3a1544 55%,#17121b 100%) border-box;padding:14px 12px 12px}
 .contorno.c-oscuro .lista{box-shadow:none;background:none}
+/* v24: lesiones editables y recomendaciones */
+.les-evol{display:block;color:var(--claro)!important;font-weight:600}
+.recom h4{color:#ffffffb8;margin-top:14px}
+.recom .plan.sug{align-items:flex-start;border-top:1px solid #ffffff1f}
+.recom .plan.sug span:first-child{display:flex;flex-direction:column;gap:2px}.recom .plan.sug b{color:#fff}
+.recom .plan.sug .pill{flex:none}
+.recom .ejs .ej{color:var(--ink)}.recom .ejs .ej small{color:var(--sub)}
+.recom details.plegado>summary{color:#fff;font-size:16px;margin-top:10px}
+.recom .no-cierres{background:#ffffff1a;color:#fff}
+.recom .ej .mini{background:var(--card);border-color:var(--linea);color:var(--ink)}.recom .ej .mini.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.recom .ej .pill{background:var(--azul2);color:var(--claro)}.recom .ej p{color:var(--ink)}
