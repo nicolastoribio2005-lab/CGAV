@@ -69,7 +69,7 @@
     async perfiles() { return this._s().perfiles.slice().sort((a, b) => a.nombre.localeCompare(b.nombre)); },
     async listar(f = {}) {
       const s = this._s(); const yo = s.perfiles.find(p => p.id === s.yo); const coach = yo && yo.rol === 'entrenador';
-      const equipo = ['competicion', 'aviso', 'objetivo', 'ejercicio'];
+      const equipo = ['competicion', 'aviso', 'objetivo', 'ejercicio', 'video_entreno'];
       return s.registros.filter(r => {
         const ver = coach || r.autor === s.yo || r.gimnasta === s.yo || (r.gimnasta == null && equipo.includes(r.tipo));
         if (!ver) return false;
@@ -175,9 +175,10 @@
       async agregar(tipo, datos, gimnasta = null) { return ok(await sb.from('registros').insert({ tipo, datos, gimnasta, autor: yo }).select().single()); },
       async actualizar(id, datos) { return ok(await sb.from('registros').update({ datos }).eq('id', id).select().single()); },
       async borrar(id) { ok(await sb.from('registros').delete().eq('id', id)); },
-      async subirVideo(blob) {
+      async subirVideo(blob, carpeta) {
         const ext = (blob.type || '').includes('mp4') ? 'mp4' : (blob.type || '').includes('webm') ? 'webm' : 'mov';
-        const path = `${yo}/${Date.now()}.${ext}`;
+        // carpeta: la del gimnasta cuando el entrenador sube los vídeos del entreno
+        const path = `${carpeta || yo}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
         ok(await sb.storage.from('videos').upload(path, blob, { contentType: blob.type || 'video/mp4', upsert: false }));
         return path;
       },

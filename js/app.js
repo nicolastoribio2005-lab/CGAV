@@ -79,6 +79,7 @@
     atras: '<path d="M15 5l-7 7 7 7"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
     sig: '<path d="M9 5l7 7-7 7"/>',
+    play: '<path d="M8 5l11 7-11 7z"/>',
     copa: '<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8 20h8"/>',
     informe: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 17v-3M12 17v-6M15 17v-4"/>',
     medalla: '<circle cx="12" cy="15" r="5"/><path d="M8.5 11 6 3h4l2 5 2-5h4l-2.5 8"/>',
@@ -172,7 +173,7 @@
       <div class="cab-t"><b>${esc(TITULOS[S.vista] || 'Entrenos')}</b><small>${esc(S.perfil?.nombre || '')}${coach() ? ' · entrenador/a' : ''}</small></div>
       ${DB.modo === 'demo' ? '<button class="pill demo" data-act="cambiarUsuario">Prueba · cambiar</button>' : ''}</header>`;
   }
-  const TITULOS = { clasificacion: 'Clasificación', informe: 'Informe del mes', resultados: 'Mis resultados', inicio: 'Inicio', rutina: 'Mi rutina', entreno: 'Entrenos', objetivos: 'Objetivos', mas: 'Más', competiciones: 'Competiciones', pendientes: 'Por aprender', lesiones: 'Lesiones y dolor', prep: 'Preparación física', perfil: 'Mi perfil', equipo: 'Equipo', gimnasta: 'Gimnasta', asistencia: 'Asistencia', calendario: 'Calendario y avisos', objetivosEquipo: 'Objetivos del equipo' };
+  const TITULOS = { videosEntreno: 'Vídeos del entreno', clasificacion: 'Clasificación', informe: 'Informe del mes', resultados: 'Mis resultados', inicio: 'Inicio', rutina: 'Mi rutina', entreno: 'Entrenos', objetivos: 'Objetivos', mas: 'Más', competiciones: 'Competiciones', pendientes: 'Por aprender', lesiones: 'Lesiones y dolor', prep: 'Preparación física', perfil: 'Mi perfil', equipo: 'Equipo', gimnasta: 'Gimnasta', asistencia: 'Asistencia', calendario: 'Calendario y avisos', objetivosEquipo: 'Objetivos del equipo' };
   function nav() {
     const tabs = coach()
       ? [['inicio', 'Inicio'], ['equipo', 'Equipo'], ['asistencia', 'Asistencia'], ['calendario', 'Calendario'], ['mas', 'Más']]
@@ -199,6 +200,7 @@
       <circle class="i-p" cx="33" cy="9" r="5"/><path class="i-p" d="M28 15q-9 9 0 17q7 4 13-3M31 20l10 3M30 29l11 5"/><path class="i-m" d="M18 34q1-18 12-28M50 14q5 10 0 22"/>`,
     lesion: `<circle class="i-p" cx="28" cy="11" r="5"/><path class="i-p" d="M28 17v18M28 22l-8 8M28 22l10 6M28 35l-6 18M28 35l5 18"/><rect class="i-v" x="29" y="41" width="7" height="6" rx="1.5" transform="rotate(14 32 44)"/>
       <path class="i-f" d="M44 26l4 30M41 26h6"/><path class="i-r" d="M50 8v8M46 12h8"/>`,
+    puntuar: `<rect class="i-p" x="8" y="12" width="40" height="40" rx="7"/><text x="28" y="39" text-anchor="middle" style="fill:#fff;stroke:none;font:800 19px Fredoka,Barlow,sans-serif">9.5</text><path class="i-r" d="M44 44l12-12 4 4-12 12-6 2z"/><path class="i-m" d="M14 20h28"/>`,
     video: `<rect class="i-p" x="8" y="18" width="34" height="28" rx="5"/><path class="i-p" d="M42 28l14-8v24l-14-8z"/><path class="i-r" d="M20 26l10 6-10 6z"/>`,
     aviso: `<path class="i-p" d="M10 26v12h8l18 10V16L18 26z"/><path class="i-p" d="M18 38l4 12h6l-3-11"/><path class="i-m" d="M44 24q4 8 0 16M50 19q7 13 0 26"/>`,
     ausencia: `<rect class="i-p" x="10" y="14" width="44" height="40" rx="5"/><path class="i-p" d="M10 24h44M22 9v9M42 9v9"/><path class="i-r" d="M26 32l12 12M38 32L26 44"/>`,
@@ -403,8 +405,10 @@
       const wAlert = ents.filter(r => r.datos.wellness && (r.datos.fecha || '') >= hace3 && WELL.some(([c]) => wellMal(c, +r.datos.wellness[c]) && ['cansancio', 'estres', 'dolor'].includes(c)));
       const pend = ents.filter(porPuntuar);
       const activas = les.filter(l => l.datos.activa);
+      limpiarVideosEntreno();
       return `${banner}${cuentaAtras(comps, avisos)}
-        <section>${secTit('video', 'Vídeos por puntuar', `<span class="pill">${pend.length}</span>`)}${pend.length ? await listaEntrenos(pend, true) : vacio('No hay vídeos pendientes.')}</section>
+        <button class="tarjeta ve-boton" data-act="ir" data-v="videosEntreno">${ilu('video')}<span><b>Vídeos del entreno</b><small>Envía al equipo los vídeos de hoy</small></span><span class="m-sig">${ico('sig')}</span></button>
+        <section>${secTit('puntuar', 'Vídeos por puntuar', `<span class="pill">${pend.length}</span>`)}${pend.length ? await listaEntrenos(pend, true) : vacio('No hay vídeos pendientes.')}</section>
         <section>${secTit('ausencia', 'Ausencias avisadas', `<span class="pill">${ausP.length}</span>`)}${ausP.length ? ausP.map(a => ausHTML(a, true, nomG(a.gimnasta))).join('') : vacio('Nadie ha avisado de que falta.')}</section>
         ${wAlert.length ? `<section>${secTit('corazon', 'Wellness para vigilar', `<span class="pill alerta">${wAlert.length}</span>`)}<ul class="lista">${wAlert.map(r => `<li><button class="fila-btn" data-act="verEntreno" data-id="${r.id}"><span><b>${esc(nomG(r.gimnasta))} · ${esc(fmtF(r.datos.fecha))}</b><small>${wellResumen(r.datos.wellness)}</small></span></button></li>`).join('')}</ul></section>` : ''}
         <section class="sec-lesion">${secTit('lesion', 'Lesiones activas', `<span class="pill">${activas.length}</span>`)}${activas.length ? `<ul class="lista">${activas.map(l => `<li><button class="fila-btn" data-act="verGimnasta" data-id="${l.gimnasta}" data-tab="lesiones"><span><b>${esc(gs.find(g => g.id === l.gimnasta)?.nombre || '—')}</b><small>${esc(l.datos.tipo)} · ${esc(l.datos.zona)} · ${l.datos.intensidad}/10</small></span></button></li>`).join('')}</ul>` : vacio('Nadie tiene lesiones activas.')}</section>
@@ -416,9 +420,10 @@
     const misAus = aus.filter(a => a.datos.fecha >= hoy()).sort((a, b) => a.datos.fecha.localeCompare(b.datos.fecha));
     const hoyObj = obj.filter(o => (o.gimnasta === yo || o.gimnasta == null) && (o.datos.periodo === 'dia' || (o.autor !== yo && o.datos.periodo === 'semana')));
     const activa = les.find(l => l.datos.activa);
+    limpiarVideosEntreno(); const misVids = await tarjetaVideosEntreno();
     return `${banner}${cuentaAtras(comps, avisos)}
       <div class="fila"><button class="btn grande" data-act="tab" data-v="entreno">Apuntar entreno</button></div>
-      <button class="btn sec" data-act="nuevaAusencia">No puedo ir a entrenar</button>
+      <button class="btn sec" data-act="nuevaAusencia">No puedo ir a entrenar</button>${misVids}
       ${misAus.length ? `<section><h3>Mis avisos de ausencia</h3>${misAus.map(a => ausHTML(a, false)).join('')}</section>` : ''}
       ${!S.perfil.datos?.sexo ? `<div class="tarjeta instalar"><b>Dinos si eres chica o chico</b><p>Lo necesita la app para calcular bien el bonus de triples de tu rutina.</p><button class="mini" data-act="ir" data-v="perfil">Ir a mi perfil</button></div>` : ''}
       ${!S.perfil.datos?.foto ? `<div class="tarjeta instalar"><b>Pon tu foto de perfil</b><p>Así tu entrenador/a te reconoce más fácilmente.</p><button class="mini" data-act="ir" data-v="perfil">Añadir foto</button></div>` : ''}
@@ -595,7 +600,7 @@
     const icM = { clasificacion: 'copa', informe: 'informe', competiciones: 'calendario', resultados: 'medalla', pendientes: 'estrella', lesiones: 'tirita', prep: 'pesa', perfil: 'perfil', objetivosEquipo: 'objetivos' };
     return `<ul class="lista grande menu">${items.map(([v, t]) => `<li><button class="fila-btn" data-act="${acc[v] || 'ir'}" data-v="${v}"><span class="m-ico">${ico(icM[v] || 'sig')}</span><b>${t}</b><span class="m-sig">${ico('sig')}</span></button></li>`).join('')}</ul>
       <div class="col">${DB.modo === 'demo' ? '<button class="btn sec" data-act="cambiarUsuario">Cambiar de usuario (prueba)</button>' : '<button class="btn sec" data-act="salir">Cerrar sesión</button>'}</div>
-      <p class="pie">Versión 19 · ${DB.modo === 'demo' ? 'modo de prueba, datos solo en este dispositivo' : 'datos compartidos con el equipo'}</p>`;
+      <p class="pie">Versión 21 · ${DB.modo === 'demo' ? 'modo de prueba, datos solo en este dispositivo' : 'datos compartidos con el equipo'}</p>`;
   };
 
   // ---------- competiciones ----------
@@ -957,6 +962,56 @@
       <button class="despl-btn" data-act="ir" data-v="competiciones">Competiciones</button>`;
   };
 
+  // ---------- Vídeos del entreno: el entrenador los sube y cada gimnasta descarga los suyos ----------
+  const MB = n => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' MB';
+  const LIMITE_SIN_COMPRIMIR = 10 * 1048576; // los que pesan poco se suben tal cual (sin esperar)
+  async function limpiarVideosEntreno() {
+    if (S._limpioVE) return; S._limpioVE = true;
+    try {
+      const l = (await L({ tipo: 'video_entreno' })).filter(r => (r.datos.fecha || '') < hoy());
+      for (const r of l) { try { await DB.borrarVideo(r.datos.path); } catch (e) { } try { await DB.borrar(r.id); } catch (e) { } }
+      if (l.length) { limpiar(); render(); }
+    } catch (e) { console.warn(e); }
+  }
+  // Miniatura pequeña (JPEG) del vídeo, hecha en el iPad antes de subirlo: así los gimnastas ven todos sin gastar datos
+  function miniaturaVideo(file) {
+    return new Promise(res => {
+      const v = document.createElement('video'); const url = URL.createObjectURL(file); let hecho = false;
+      const fin = x => { if (hecho) return; hecho = true; URL.revokeObjectURL(url); res(x); };
+      v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+      v.onloadedmetadata = () => { try { v.currentTime = Math.min(1, (v.duration || 2) / 3); } catch (e) { fin(null); } };
+      v.onseeked = () => {
+        try {
+          const w = 240, h = Math.round(w * (v.videoHeight || 320) / (v.videoWidth || 240)); const c = document.createElement('canvas'); c.width = w; c.height = Math.min(h, 420);
+          c.getContext('2d').drawImage(v, 0, 0, w, h); fin({ mini: c.toDataURL('image/jpeg', 0.6), dur: Math.round(v.duration || 0) });
+        } catch (e) { fin(null); }
+      };
+      v.onerror = () => fin(null); setTimeout(() => fin(null), 8000);
+    });
+  }
+  const horaDe = ms => new Date(ms).toTimeString().slice(0, 5);
+  const ordenVE = l => l.slice().sort((a, b) => (a.datos.hora || '').localeCompare(b.datos.hora || '') || (a.creado || '').localeCompare(b.creado || ''));
+  const miniVE = (r, i, extra = '') => `<span class="ve-v">${r.datos.mini ? `<img src="${esc(r.datos.mini)}" alt="">` : `<span class="ve-sin">${ico('play')}</span>`}<span class="ve-n">${i + 1}</span>${r.datos.hora ? `<span class="ve-hora">${esc(r.datos.hora)}${r.datos.dur ? ` · ${r.datos.dur} s` : ''}</span>` : ''}${extra}</span>`;
+  V.videosEntreno = async () => {
+    const ve = S.draft.ve || [];
+    const hoyL = ordenVE((await L({ tipo: 'video_entreno' })).filter(r => r.datos.fecha === hoy()));
+    return `<section class="tarjeta"><div class="tit sec-ilu">${ilu('video')}<h2>Vídeos del entreno</h2></div>
+      <p class="ayuda">Elige todos los vídeos de hoy y pulsa Enviar. Todo el equipo los verá en Inicio y cada gimnasta guardará los suyos en su móvil. <b>Se borran solos al día siguiente.</b></p>
+      <label class="subir-video">Elegir vídeos de la galería<input type="file" accept="video/*" multiple data-vids="1"></label>
+      ${ve.length ? `<div class="ve-grid">${ve.map((v, i) => `<span class="ve-v"><video src="${esc(v.url)}#t=0.5" muted playsinline preload="metadata"></video><span class="ve-n">${i + 1}</span><span class="ve-hora">${horaDe(v.file.lastModified || Date.now())}</span><button type="button" class="ve-x" data-act="veQuitar" data-i="${i}" aria-label="Quitar vídeo ${i + 1}">×</button></span>`).join('')}</div>
+        <button type="button" class="btn" data-act="veSubir">Enviar ${ve.length} ${ve.length === 1 ? 'vídeo' : 'vídeos'} al equipo</button>` : ''}</section>
+      <section><div class="tit"><h3>Enviados hoy</h3><span class="pill">${hoyL.length}</span></div>${hoyL.length ? `<div class="ve-grid">${hoyL.map((r, i) => miniVE(r, i, `<button type="button" class="ve-x" data-act="veBorrar" data-id="${r.id}" aria-label="Borrar vídeo ${i + 1}">×</button>`)).join('')}</div>` : vacio('Aún no has enviado vídeos hoy.')}</section>`;
+  };
+  async function tarjetaVideosEntreno() {
+    let l = [];
+    try { l = ordenVE((await L({ tipo: 'video_entreno' })).filter(r => r.datos.fecha === hoy())); } catch (e) { }
+    const guard = window.DB_LS.get('ve-guardados') || [];
+    return `<section class="tarjeta ve-mios">${secTit('video', 'Vídeos del entreno de hoy', `<span class="pill">${l.length}</span>`)}
+      ${l.length ? `<p class="ayuda">Toca tus vídeos para verlos y guardarlos en tu móvil. Mañana se borran de la app.</p>
+        <div class="ve-grid">${l.map((r, i) => `<button type="button" class="ve-b" data-act="veAbrir" data-id="${r.id}" data-i="${i}">${miniVE(r, i, guard.includes(r.id) ? '<span class="ve-ok">✓ Guardado</span>' : '')}</button>`).join('')}</div>`
+        : vacio('Cuando tu entrenador/a suba los vídeos de hoy, aparecerán aquí.')}</section>`;
+  }
+
   V.objetivosEquipo = async () => {
     const [obj, gs] = await Promise.all([L({ tipo: 'objetivo' }), gimnastas()]);
     const mios = obj.filter(o => o.autor === S.perfil.id);
@@ -1178,6 +1233,53 @@
     l.push(toqueSvg(el, e, 200, 300)); set(S.draft, d.k, l); aterrPu(d.k); render();
   };
   const aterrPu = k => { if (k === 'pu.toques' && S.draft.pu) { const a = calcAterr(S.draft.pu.toques); S.draft.pu.aterr = a ? a.aterr : 0; } };
+  A.veQuitar = d => { const v = S.draft.ve?.[+d.i]; if (v) URL.revokeObjectURL(v.url); S.draft.ve.splice(+d.i, 1); render(); };
+  A.veBorrar = async d => {
+    const r = await buscarRegistro(d.id); if (!r) return;
+    await guardando(async () => { try { await DB.borrarVideo(r.datos.path); } catch (e) { } await DB.borrar(r.id); }, 'Vídeo borrado');
+  };
+  A.veSubir = async () => {
+    const l = S.draft.ve || []; if (!l.length) return;
+    const fallos = [];
+    for (const [k, v] of l.entries()) {
+      abrir(async () => `<h2>Enviando vídeos</h2><p id="prog-t">Vídeo ${k + 1} de ${l.length}${v.file.size > LIMITE_SIN_COMPRIMIR ? ': comprimiendo' : ''}. No cierres la app.</p><div class="barra grande"><i id="prog" style="width:${Math.round(k / l.length * 100)}%"></i></div>`); await render();
+      try {
+        const m = await miniaturaVideo(v.file);
+        const blob = v.file.size > LIMITE_SIN_COMPRIMIR ? await comprimirVideo(v.file, p => { const b = document.getElementById('prog'); if (b) b.style.width = Math.round((k + p * 0.9) / l.length * 100) + '%'; }) : v.file;
+        if (blob.size > 50 * 1048576) throw new Error('El vídeo pesa demasiado (más de 50 MB)');
+        const t = document.getElementById('prog-t'); if (t) t.textContent = `Vídeo ${k + 1} de ${l.length}: subiendo…`;
+        const path = await DB.subirVideo(blob, 'equipo');
+        await DB.agregar('video_entreno', { fecha: hoy(), path, tam: blob.size, hora: horaDe(v.file.lastModified || Date.now()), dur: m?.dur || null, mini: m?.mini || null });
+        v.enviado = true;
+      } catch (e) { console.error(e); fallos.push(k + 1); }
+    }
+    S.modal = null; limpiar();
+    S.draft.ve = l.filter(v => !v.enviado);
+    toast(fallos.length ? `No se pudieron enviar ${fallos.length}. Pulsa Enviar otra vez.` : `Enviados ${l.length} ${l.length === 1 ? 'vídeo' : 'vídeos'} al equipo`);
+  };
+  async function urlVE(r) { S.vurl = S.vurl || {}; if (!S.vurl[r.datos.path]) S.vurl[r.datos.path] = await DB.urlVideo(r.datos.path); return S.vurl[r.datos.path]; }
+  A.veAbrir = async d => {
+    const r = await buscarRegistro(d.id); if (!r) return;
+    let url; try { url = await urlVE(r); } catch (e) { return toast('No se puede abrir el vídeo'); }
+    abrir(async () => `<h2>Vídeo ${+d.i + 1}${r.datos.hora ? ` · ${esc(r.datos.hora)}` : ''}</h2><video class="ve-grande" src="${esc(url)}" controls playsinline autoplay muted></video>
+      <button class="btn" data-act="veGuardar" data-id="${r.id}">Es mío: guardar en mi móvil</button><button class="btn sec" data-act="cerrar">Cerrar</button>`);
+  };
+  A.veGuardar = async d => {
+    const r = await buscarRegistro(d.id); if (!r) return;
+    try {
+      const url = await urlVE(r); const blob = await (await fetch(url)).blob();
+      const ext = (blob.type || '').includes('webm') ? 'webm' : (blob.type || '').includes('quicktime') ? 'mov' : 'mp4';
+      const file = new File([blob], `CGAV-${r.datos.fecha}-${(r.datos.hora || '').replace(':', '')}-${String(r.id).slice(-4)}.${ext}`, { type: blob.type || 'video/mp4' });
+      // En iPhone y Android se abre el menú de compartir: «Guardar vídeo» lo deja en la galería
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; throw e; }
+      } else {
+        const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      }
+      const g = window.DB_LS.get('ve-guardados') || []; if (!g.includes(r.id)) { g.push(r.id); window.DB_LS.set('ve-guardados', g.slice(-300)); }
+      S.modal = null; toast('Vídeo listo ✓');
+    } catch (e) { console.error(e); toast('No se ha podido guardar. Mantén pulsado el vídeo para guardarlo.'); }
+  };
   A.verClasif = d => ir('clasificacion', { mes: d.mes || mesDe() });
   A.verInforme = d => ir('informe', { id: d.id || S.perfil.id, mes: d.mes || mesDe() });
   A.imprimir = () => window.print();
@@ -1448,6 +1550,8 @@
   });
   const alElegirVideo = el => { const f = el.files?.[0]; if (f && get(S.draft, el.dataset.vid) !== f) { set(S.draft, el.dataset.vid, f); render(); } };
   // Escucha directa en cada selector de vídeo (algunos móviles avisan al propio elemento y no al documento)
+  const alElegirVideos = el => { const fs = [...(el.files || [])].filter(f => (f.type || '').startsWith('video') || /\.(mov|mp4|m4v|webm)$/i.test(f.name)); if (!fs.length) return; S.draft.ve = [...(S.draft.ve || []), ...fs.map(f => ({ file: f, url: URL.createObjectURL(f) }))]; el.value = ''; render(); };
+  new MutationObserver(() => document.querySelectorAll('input[type=file][data-vids]:not([data-oye])').forEach(i => { i.dataset.oye = '1'; i.addEventListener('change', ev => { ev.stopPropagation(); alElegirVideos(i); }); })).observe(document.body, { childList: true, subtree: true });
   new MutationObserver(() => document.querySelectorAll('input[type=file][data-vid]:not([data-oye])').forEach(i => { i.dataset.oye = '1'; i.addEventListener('change', ev => { ev.stopPropagation(); alElegirVideo(i); }); i.addEventListener('input', ev => { if (i.files?.length) alElegirVideo(i); }); })).observe(document.body, { childList: true, subtree: true });
   document.addEventListener('change', e => {
     const el = e.target;
